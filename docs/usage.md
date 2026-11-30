@@ -534,6 +534,8 @@ class AndroidShareIntentSpec extends IntentSpecBase {}
 `generate_kotlin` still declares the AppFunction, but its body calls a handler you register in Kotlin instead of the Dart side, so no Flutter engine is needed. Register it in `Application.onCreate` (an AppFunction call can start the process without an Activity). The handler receives the same params map a Dart handler would and returns the result as a JSON string:
 
 ```kotlin
+import com.example.app.generated.AppFunctionsBridge // your -p package
+
 AppFunctionsBridge.registerNativeHandler("AndroidShareIntent") { params ->
     // ...
     "{}"

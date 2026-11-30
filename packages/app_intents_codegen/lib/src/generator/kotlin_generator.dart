@@ -275,10 +275,13 @@ class KotlinGenerator {
     buffer.writeln(
       'abstract class GeneratedAppFunctions : AppFunctionService() {',
     );
-    buffer.writeln('${_indent}private val bridge: AppFunctionsBridge');
-    buffer.writeln(
-      '$_indent${_indent}get() = AppFunctionsBridge.getInstance()',
-    );
+    // Unused (a compiler warning) when every intent is Kotlin-implemented.
+    if (intents.any((i) => i.implementation == IntentImplementationType.dart)) {
+      buffer.writeln('${_indent}private val bridge: AppFunctionsBridge');
+      buffer.writeln(
+        '$_indent${_indent}get() = AppFunctionsBridge.getInstance()',
+      );
+    }
 
     for (var i = 0; i < intents.length; i++) {
       buffer.writeln();

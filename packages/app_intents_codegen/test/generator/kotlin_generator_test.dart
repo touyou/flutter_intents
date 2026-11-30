@@ -954,6 +954,7 @@ void main() {
             ),
           );
           expect(result, isNot(contains('bridge.executeIntent(')));
+          expect(result, isNot(contains('private val bridge')));
         });
 
         test('leaves Swift-implemented intents out', () {
