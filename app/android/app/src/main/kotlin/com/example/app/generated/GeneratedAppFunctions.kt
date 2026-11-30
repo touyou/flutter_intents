@@ -24,6 +24,7 @@ import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
 import io.flutter.plugin.common.MethodChannel
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +87,32 @@ class AppFunctionsBridge private constructor(
             instance ?: throw IllegalStateException(
                 "AppFunctionsBridge not initialized. Call initialize() first."
             )
+
+        private val nativeHandlers =
+            ConcurrentHashMap<String, suspend (Map<String, Any?>) -> String>()
+
+        /**
+         * Registers the Kotlin handler for an intent declared
+         * `@IntentSpec(implementation: IntentImplementation.kotlin)`. It receives the
+         * same params map a Dart handler would and returns the result as JSON.
+         * Register from `Application.onCreate`: an AppFunction call can start the
+         * process without an Activity. Throw an [AppFunctionException] subclass to
+         * report a typed error.
+         */
+        fun registerNativeHandler(
+            identifier: String,
+            handler: suspend (Map<String, Any?>) -> String
+        ) {
+            nativeHandlers[identifier] = handler
+        }
+
+        suspend fun executeNative(identifier: String, params: Map<String, Any?>): String {
+            val handler = nativeHandlers[identifier]
+                ?: throw AppFunctionAppUnknownException(
+                    "No Kotlin handler registered for $identifier. Call AppFunctionsBridge.registerNativeHandler()."
+                )
+            return handler(params)
+        }
     }
 
     /**
