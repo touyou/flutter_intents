@@ -1,3 +1,8 @@
+## 0.22.0
+
+- Version bump to align with `app_intents_codegen`.
+- No API changes
+
 ## 0.21.1
 
 - Android: `AppIntentsPlugin.shared` no longer becomes `null` when some other Flutter engine detaches. It now points at the most recently attached engine that is still attached, so host code reading it keeps working in apps that run more than one engine.

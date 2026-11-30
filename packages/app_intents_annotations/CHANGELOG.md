@@ -1,3 +1,8 @@
+## 0.22.0
+
+- Version bump to align with `app_intents_codegen`.
+- No API changes
+
 ## 0.21.1
 
 - Version bump to align with `app_intents`. Verified on Flutter 3.50 / Dart 3.14.
