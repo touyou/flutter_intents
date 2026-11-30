@@ -161,6 +161,10 @@ class KotlinGenerator {
     List<EnumInfo> enums = const [],
   }) {
     final buffer = StringBuffer();
+    // A Swift-implemented intent exists on iOS only.
+    intents = intents
+        .where((i) => i.implementation != IntentImplementationType.swift)
+        .toList();
 
     // Package declaration
     buffer.writeln('package $packageName');
@@ -187,6 +191,7 @@ class KotlinGenerator {
     imports.add('import io.flutter.plugin.common.MethodChannel');
     imports.add('import org.json.JSONObject');
     imports.add('import java.util.UUID');
+    imports.add('import java.util.concurrent.ConcurrentHashMap');
     imports.add('import kotlinx.coroutines.Dispatchers');
     imports.add('import kotlinx.coroutines.TimeoutCancellationException');
     imports.add('import kotlinx.coroutines.suspendCancellableCoroutine');
@@ -270,10 +275,13 @@ class KotlinGenerator {
     buffer.writeln(
       'abstract class GeneratedAppFunctions : AppFunctionService() {',
     );
-    buffer.writeln('${_indent}private val bridge: AppFunctionsBridge');
-    buffer.writeln(
-      '$_indent${_indent}get() = AppFunctionsBridge.getInstance()',
-    );
+    // Unused (a compiler warning) when every intent is Kotlin-implemented.
+    if (intents.any((i) => i.implementation == IntentImplementationType.dart)) {
+      buffer.writeln('${_indent}private val bridge: AppFunctionsBridge');
+      buffer.writeln(
+        '$_indent${_indent}get() = AppFunctionsBridge.getInstance()',
+      );
+    }
 
     for (var i = 0; i < intents.length; i++) {
       buffer.writeln();
@@ -354,6 +362,15 @@ class KotlinGenerator {
           '$prefix${_indent}params["${param.fieldName}"] = $value',
         );
       }
+    }
+    // A Kotlin-implemented intent runs a handler the host registered natively;
+    // it needs neither the Flutter engine nor a Dart handler.
+    if (info.implementation == IntentImplementationType.kotlin) {
+      buffer.writeln(
+        '$prefix${_indent}return AppFunctionsBridge.executeNative("${info.identifier}", params)',
+      );
+      buffer.writeln('$prefix}');
+      return;
     }
     // A long-running intent (`@IntentSpec(longRunning: true)`) is exempt from
     // the bridge's opt-in per-call timeout: it declared that it needs the time.
@@ -553,6 +570,56 @@ class KotlinGenerator {
       '$_indent$_indent$_indent$_indent"AppFunctionsBridge not initialized. Call initialize() first."',
     );
     buffer.writeln('$_indent$_indent$_indent)');
+    buffer.writeln();
+    buffer.writeln('$_indent${_indent}private val nativeHandlers =');
+    buffer.writeln(
+      '$_indent$_indent${_indent}ConcurrentHashMap<String, suspend (Map<String, Any?>) -> String>()',
+    );
+    buffer.writeln();
+    buffer.writeln('$_indent$_indent/**');
+    buffer.writeln(
+      '$_indent$_indent * Registers the Kotlin handler for an intent declared',
+    );
+    buffer.writeln(
+      '$_indent$_indent * `@IntentSpec(implementation: IntentImplementation.kotlin)`. It receives the',
+    );
+    buffer.writeln(
+      '$_indent$_indent * same params map a Dart handler would and returns the result as JSON.',
+    );
+    buffer.writeln(
+      '$_indent$_indent * Register from `Application.onCreate`: an AppFunction call can start the',
+    );
+    buffer.writeln(
+      '$_indent$_indent * process without an Activity. Throw an [AppFunctionException] subclass to',
+    );
+    buffer.writeln('$_indent$_indent * report a typed error.');
+    buffer.writeln('$_indent$_indent */');
+    buffer.writeln('$_indent${_indent}fun registerNativeHandler(');
+    buffer.writeln('$_indent$_indent${_indent}identifier: String,');
+    buffer.writeln(
+      '$_indent$_indent${_indent}handler: suspend (Map<String, Any?>) -> String',
+    );
+    buffer.writeln('$_indent$_indent) {');
+    buffer.writeln(
+      '$_indent$_indent${_indent}nativeHandlers[identifier] = handler',
+    );
+    buffer.writeln('$_indent$_indent}');
+    buffer.writeln();
+    buffer.writeln(
+      '$_indent${_indent}suspend fun executeNative(identifier: String, params: Map<String, Any?>): String {',
+    );
+    buffer.writeln(
+      '$_indent$_indent${_indent}val handler = nativeHandlers[identifier]',
+    );
+    buffer.writeln(
+      '$_indent$_indent$_indent$_indent?: throw $fallbackAppFunctionException(',
+    );
+    buffer.writeln(
+      '$_indent$_indent$_indent$_indent$_indent"No Kotlin handler registered for \$identifier. Call AppFunctionsBridge.registerNativeHandler()."',
+    );
+    buffer.writeln('$_indent$_indent$_indent$_indent)');
+    buffer.writeln('$_indent$_indent${_indent}return handler(params)');
+    buffer.writeln('$_indent$_indent}');
     buffer.writeln('$_indent}');
     buffer.writeln();
     buffer.writeln('$_indent/**');

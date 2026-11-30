@@ -511,6 +511,19 @@ Android固有APIが必要な場合:
 class AndroidShareIntentSpec extends IntentSpecBase {}
 ```
 
+`generate_kotlin` は AppFunction の宣言を出しますが、本体は Dart ではなく Kotlin で登録したハンドラを呼ぶので、Flutter エンジンは要りません。登録は `Application.onCreate` で行います（AppFunction の呼び出しは Activity なしでプロセスを起こすことがあります）。ハンドラは Dart のハンドラと同じ params の Map を受け取り、結果を JSON 文字列で返します:
+
+```kotlin
+import com.example.app.generated.AppFunctionsBridge // your -p package
+
+AppFunctionsBridge.registerNativeHandler("AndroidShareIntent") { params ->
+    // ...
+    "{}"
+}
+```
+
+ハンドラが登録されていないと、呼び出しは `AppFunctionAppUnknownException` で失敗します。種類のあるエラーを返すときは `AppFunctionException` のサブクラスを投げます。Swift 実装の intent は iOS にしか無いので、`generate_kotlin` は出力しません。
+
 ## Entityの定義
 
 ### 基本的なEntity

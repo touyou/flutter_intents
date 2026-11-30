@@ -920,6 +920,92 @@ void main() {
     });
 
     group('generateAll', () {
+      group('non-Dart implementations', () {
+        IntentInfo intent(String id, IntentImplementationType type) =>
+            IntentInfo(
+              className: 'Intent',
+              identifier: id,
+              title: 'Title',
+              implementation: type,
+              parameters: [
+                IntentParamInfo(
+                  fieldName: 'title',
+                  title: 'Title',
+                  dartType: 'String',
+                  isOptional: false,
+                ),
+              ],
+              longRunning: true,
+            );
+
+        test('routes a Kotlin-implemented intent to its native handler', () {
+          final result = generator.generateAll(
+            packageName: 'com.example.app',
+            intents: [
+              intent('com.example.share', IntentImplementationType.kotlin),
+            ],
+          );
+
+          expect(result, contains('suspend fun share('));
+          expect(
+            result,
+            contains(
+              'return AppFunctionsBridge.executeNative("com.example.share", params)',
+            ),
+          );
+          expect(result, isNot(contains('bridge.executeIntent(')));
+          expect(result, isNot(contains('private val bridge')));
+        });
+
+        test('leaves Swift-implemented intents out', () {
+          final result = generator.generateAll(
+            packageName: 'com.example.app',
+            intents: [
+              intent('com.example.quick', IntentImplementationType.swift),
+              intent('com.example.create', IntentImplementationType.dart),
+            ],
+          );
+
+          expect(result, isNot(contains('com.example.quick')));
+          expect(result, isNot(contains('fun quick(')));
+          expect(result, contains('suspend fun create('));
+        });
+
+        test('emits no AppFunctions class when only Swift intents exist', () {
+          final result = generator.generateAll(
+            packageName: 'com.example.app',
+            intents: [
+              intent('com.example.quick', IntentImplementationType.swift),
+            ],
+          );
+
+          expect(result, isNot(contains('GeneratedAppFunctions')));
+          expect(result, isNot(contains('@AppFunctionServiceEntryPoint')));
+        });
+
+        test('the bridge keeps a native handler registry', () {
+          final result = generator.generateAll(packageName: 'com.example.app');
+
+          expect(
+            result,
+            contains('import java.util.concurrent.ConcurrentHashMap\n'),
+          );
+          expect(result, contains('fun registerNativeHandler('));
+          expect(
+            result,
+            contains(
+              'suspend fun executeNative(identifier: String, params: Map<String, Any?>): String {',
+            ),
+          );
+          expect(
+            result,
+            contains(
+              '"No Kotlin handler registered for \$identifier. Call AppFunctionsBridge.registerNativeHandler()."',
+            ),
+          );
+        });
+      });
+
       test('imports the timeout and cancellation helpers the bridge uses', () {
         final result = generator.generateAll(packageName: 'com.example.app');
 

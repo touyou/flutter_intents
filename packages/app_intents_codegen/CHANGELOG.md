@@ -1,3 +1,7 @@
+## Unreleased
+
+- Android: an intent declared `implementation: IntentImplementation.kotlin` no longer routes to a Dart handler (where it failed with `handlerNotFound`). The generated AppFunction calls a handler registered with `AppFunctionsBridge.registerNativeHandler(identifier) { params -> json }`, and fails with `AppFunctionAppUnknownException` when none is registered. Swift-implemented intents are no longer emitted for Android. Regenerate your Kotlin (#206).
+
 ## 0.21.1
 
 - Version bump to align with `app_intents`. Verified on Flutter 3.50 / Dart 3.14.
