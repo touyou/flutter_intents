@@ -24,29 +24,15 @@ All tests must pass before proceeding.
 
 ### 2. Version Bump
 
-Update the version in ALL of these files (replace the old version with `$ARGUMENTS`):
+Update the version fields in every file listed under "Bumping versions" in
+`RELEASING.md` to `$ARGUMENTS`. That list is the one source of truth (both podspecs,
+the codegen → annotations dependency, every `^X.Y.Z` dependency block in the
+READMEs and docs), so do not keep a copy of it here. Leave the three CHANGELOG.md
+files alone in this step: they only get the new section in step 3, and replacing
+the old version there would rename the previous release's heading. Then run the
+two `grep` checks from that section.
 
-- `packages/app_intents_annotations/pubspec.yaml` → `version: $ARGUMENTS`
-- `packages/app_intents/pubspec.yaml` → `version: $ARGUMENTS`
-- `packages/app_intents/ios/app_intents.podspec` → `s.version = '$ARGUMENTS'`
-- `packages/app_intents_codegen/pubspec.yaml` → `version: $ARGUMENTS`
-- `packages/app_intents_codegen/pubspec.yaml` → `app_intents_annotations: ^$ARGUMENTS`
-
-### 3. Update Version References in README/Docs
-
-Update `^OLD_VERSION` → `^$ARGUMENTS` in ALL these files:
-
-- `README.md`
-- `README.ja.md`
-- `docs/usage.md`
-- `docs/usage.ja.md`
-- `docs/packages.md`
-- `docs/packages.ja.md`
-- `packages/app_intents/README.md`
-- `packages/app_intents_annotations/README.md`
-- `packages/app_intents_codegen/README.md`
-
-### 4. Update CHANGELOGs
+### 3. Update CHANGELOGs
 
 Add a `## $ARGUMENTS` section at the top of each CHANGELOG.md with the new features/fixes:
 
@@ -56,7 +42,7 @@ Add a `## $ARGUMENTS` section at the top of each CHANGELOG.md with the new featu
 
 Summarize changes from `git log` since the last tag. Use bullet points.
 
-### 5. Dry-Run Validation
+### 4. Dry-Run Validation
 
 ```bash
 cd packages/app_intents_annotations && dart pub publish --dry-run
@@ -66,7 +52,7 @@ cd packages/app_intents_codegen && dart pub publish --dry-run
 
 All must show `Package has 0 warnings.` (hints are OK).
 
-### 6. Commit and Tag
+### 5. Commit and Tag
 
 ```bash
 git add <all changed files>
@@ -75,7 +61,7 @@ git tag v$ARGUMENTS
 git push origin main --tags
 ```
 
-### 7. Publish to pub.dev
+### 6. Publish to pub.dev
 
 Publish in dependency order. Each must succeed before the next:
 
@@ -90,7 +76,7 @@ cd packages/app_intents && flutter pub publish --force
 cd packages/app_intents_codegen && dart pub publish --force
 ```
 
-### 8. Create the GitHub Release
+### 7. Create the GitHub Release
 
 `RELEASING.md` requires this — it is **not** optional, and it is the step most
 easily forgotten because pub.dev already looks done at this point. The v0.13.0
@@ -99,7 +85,9 @@ release was missed this way.
 Write the notes by combining the new `## $ARGUMENTS` sections from all three
 CHANGELOGs into one document organised by theme (not by package), matching the
 prose style of the previous releases — read `gh release view <previous tag>`
-first. Lead with anything that requires action from existing users.
+first. Follow `RELEASING.md` → "Post-release" for the format (English, a warm
+opening sentence, the hidden `<!-- devnull: ... -->` comment). Lead the changes
+with anything that requires action from existing users.
 
 ```bash
 gh release create v$ARGUMENTS --verify-tag \
@@ -117,11 +105,13 @@ If you are backfilling an **older** release, pass `--latest=false`, or GitHub
 moves the "Latest" badge off the current version.
 
 Publishing the release also posts it to the maintainer's dev-null.sh profile
-(`.github/workflows/devnull.yml`, once `DEVNULL_ENABLED` is set): the notes'
-first paragraph plus a pubspec snippet. Make that paragraph read on its own.
-A backfill is posted too.
+(`.github/workflows/devnull.yml`): the `<!-- devnull: ... -->` comment, or the
+notes' first paragraph when there is none, plus a pubspec snippet. A backfill is
+posted too. The workflow posts only when the `DEVNULL_ENABLED` variable is `true`,
+the `DEVNULL_SSH_KEY` secret is set and the release is not a prerelease; otherwise
+it skips quietly, so check the run before reporting that the profile was updated.
 
-### 9. Report
+### 8. Report
 
 Print a summary:
 - Version released
