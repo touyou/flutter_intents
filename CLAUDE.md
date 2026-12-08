@@ -611,8 +611,9 @@ cd packages/app_intents && flutter analyze
 The expected output for each generator is in the golden tests under
 `packages/app_intents_codegen/test/` and, for readers, in `docs/usage.md`
 ("Generated Files (Expected)"). Golden tests only assert strings: check generated
-Swift with `scripts/verify_experimental_swift.sh` and generated Kotlin with a real
-`flutter build apk` plus the KSP asset check above.
+Swift with `scripts/verify_experimental_swift.sh` and generated Kotlin by running
+`generate_kotlin` (as CI does), then a real `flutter build apk` plus the KSP asset
+check above; without the regeneration the build compiles the old example output.
 
 ## Keeping this guide current
 

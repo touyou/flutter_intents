@@ -24,11 +24,13 @@ All tests must pass before proceeding.
 
 ### 2. Version Bump
 
-Update every file listed under "Bumping versions" in `RELEASING.md`, replacing the
-old version with `$ARGUMENTS`. That list is the one source of truth (both podspecs,
+Update the version fields in every file listed under "Bumping versions" in
+`RELEASING.md` to `$ARGUMENTS`. That list is the one source of truth (both podspecs,
 the codegen → annotations dependency, every `^X.Y.Z` dependency block in the
-READMEs and docs), so do not keep a copy of it here. Then run the two `grep`
-checks from that section.
+READMEs and docs), so do not keep a copy of it here. Leave the three CHANGELOG.md
+files alone in this step: they only get the new section in step 3, and replacing
+the old version there would rename the previous release's heading. Then run the
+two `grep` checks from that section.
 
 ### 3. Update CHANGELOGs
 
@@ -105,7 +107,9 @@ moves the "Latest" badge off the current version.
 Publishing the release also posts it to the maintainer's dev-null.sh profile
 (`.github/workflows/devnull.yml`): the `<!-- devnull: ... -->` comment, or the
 notes' first paragraph when there is none, plus a pubspec snippet. A backfill is
-posted too.
+posted too. The workflow posts only when the `DEVNULL_ENABLED` variable is `true`,
+the `DEVNULL_SSH_KEY` secret is set and the release is not a prerelease; otherwise
+it skips quietly, so check the run before reporting that the profile was updated.
 
 ### 8. Report
 
