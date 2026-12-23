@@ -18,6 +18,8 @@ EntityInfo teamEntity({
   bool withSubtitle = false,
   bool withImage = false,
   String subtitleType = 'String?',
+  String? displayImageName,
+  String? displaySystemImageName,
 }) {
   return EntityInfo(
     className: 'TeamEntitySpec',
@@ -26,6 +28,8 @@ EntityInfo teamEntity({
     pluralTitle: 'Teams',
     enumerable: enumerable,
     persistedCacheKey: persistedCacheKey,
+    displayImageName: displayImageName,
+    displaySystemImageName: displaySystemImageName,
     properties: [
       EntityPropertyInfo(
         fieldName: idField,
@@ -200,6 +204,36 @@ void main() {
         expect(swift, contains('imageKey: "symbol"'));
         expect(swift, contains('note: cached.subtitle'));
         expect(swift, contains('symbol: cached.imageName'));
+      });
+
+      test('uses displaySystemImageName as the static image', () {
+        final swift = _generator.generateAll(
+          configurations: [selectTeamConfig()],
+          entities: [teamEntity(displaySystemImageName: 'person.2')],
+        );
+
+        expect(swift, contains('image: .init(systemName: "person.2")'));
+      });
+
+      test('falls back to the static image when @EntityImage is nil', () {
+        for (final (entity, image) in [
+          (
+            teamEntity(withImage: true, displaySystemImageName: 'person.2'),
+            '.init(systemName: "person.2")',
+          ),
+          (
+            teamEntity(withImage: true, displayImageName: 'team'),
+            '.init(named: "team", isTemplate: true)',
+          ),
+        ]) {
+          final swift = _generator.generateAll(
+            configurations: [selectTeamConfig()],
+            entities: [entity],
+          );
+
+          expect(swift, contains('image: .init(systemName: symbol)'));
+          expect(swift, contains('image: $image'));
+        }
       });
 
       test('coalesces a non-optional subtitle field', () {

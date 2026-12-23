@@ -112,7 +112,8 @@ class TaskEntitySpec extends EntitySpecBase<Task> {}
 | title | String | Yes | 単数形表示名 |
 | pluralTitle | String | Yes | 複数形表示名 |
 | description | String | No | Entity説明文 |
-| displayImageName | String? | No | Entity型の静的画像名 |
+| displayImageName | String? | No | Entity 型に表示するアセットカタログの画像名 |
+| displaySystemImageName | String? | No | Entity 型に表示する SF Symbol 名（例: `person.2`）。`displayImageName` とは併用不可 |
 | indexed | bool | No | Spotlight索引を有効化（iOS 26+、デフォルト: false） |
 | enumerable | bool | No | EnumerableEntityQueryを生成（デフォルト: false） |
 
@@ -197,7 +198,8 @@ enum TaskPriority {
 | プロパティ | 型 | 必須 | 説明 |
 |-----------|-----|------|------|
 | title | String | Yes | ケース表示名 |
-| imageName | String | No | `.init(named:isTemplate:)` 画像用のアセット/SF Symbol 名 |
+| imageName | String? | No | アセットカタログの画像名。`.init(named:isTemplate:)` を生成 |
+| systemImageName | String? | No | SF Symbol 名（例: `house`）。`.init(systemName:)` を生成。`imageName` とは併用不可 |
 
 ### ファイル構成
 

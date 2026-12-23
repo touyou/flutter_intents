@@ -6,6 +6,7 @@ import '../models/enum_info.dart';
 import '../models/intent_info.dart';
 import '../models/union_info.dart';
 import 'placeholders.dart';
+import 'static_image.dart';
 
 /// Information about an App Shortcut to generate.
 class AppShortcutInfo {
@@ -2676,13 +2677,14 @@ class SwiftGenerator {
       args.add('subtitle: "\\($subtitleExpr)"');
     }
 
+    final staticImage = staticImageArgument(
+      assetName: info.displayImageName,
+      systemName: info.displaySystemImageName,
+    );
     if (imageProp != null && !imageProp.dartType.endsWith('?')) {
       args.add('image: .init(systemName: ${imageProp.fieldName})');
-    } else if (imageProp == null && info.displayImageName != null) {
-      // Static display image from @EntitySpec (asset bundle image)
-      args.add(
-        'image: .init(named: "${info.displayImageName}", isTemplate: true)',
-      );
+    } else if (imageProp == null && staticImage != null) {
+      args.add(staticImage);
     }
 
     if (imageProp != null && imageProp.dartType.endsWith('?')) {
@@ -2694,13 +2696,8 @@ class SwiftGenerator {
         '$_indent$_indent${_indent}return DisplayRepresentation(${argsWithImage.join(', ')})',
       );
       buffer.writeln('$_indent$_indent}');
-      // Fallback: use displayImageName if available
-      final fallbackArgs = List<String>.from(args);
-      if (info.displayImageName != null) {
-        fallbackArgs.add(
-          'image: .init(named: "${info.displayImageName}", isTemplate: true)',
-        );
-      }
+      // Fallback: use the static image from @EntitySpec if available
+      final fallbackArgs = [...args, ?staticImage];
       buffer.writeln(
         '$_indent${_indent}return DisplayRepresentation(${fallbackArgs.join(', ')})',
       );
@@ -3938,10 +3935,14 @@ class SwiftGenerator {
     for (var i = 0; i < info.cases.length; i++) {
       final c = info.cases[i];
       final comma = i < info.cases.length - 1 ? ',' : '';
-      if (c.imageName != null) {
+      final image = staticImageArgument(
+        assetName: c.imageName,
+        systemName: c.systemImageName,
+      );
+      if (image != null) {
         buffer.writeln(
           '$_indent$_indent.${c.name}: .init(title: "${c.displayTitle}", '
-          'image: .init(named: "${c.imageName}", isTemplate: true))$comma',
+          '$image)$comma',
         );
       } else {
         buffer.writeln('$_indent$_indent.${c.name}: "${c.displayTitle}"$comma');

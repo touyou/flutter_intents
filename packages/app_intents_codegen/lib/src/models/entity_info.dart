@@ -24,6 +24,9 @@ class EntityInfo {
   /// Optional asset image name for entity display representation.
   final String? displayImageName;
 
+  /// Optional system SF Symbol name for entity display representation.
+  final String? displaySystemImageName;
+
   /// Whether to generate IndexedEntity conformance for Spotlight.
   final bool indexed;
 
@@ -95,6 +98,7 @@ class EntityInfo {
     this.modelType,
     required this.properties,
     this.displayImageName,
+    this.displaySystemImageName,
     this.indexed = false,
     this.enumerable = false,
     this.persistedCacheKey,
@@ -165,6 +169,7 @@ class EntityInfo {
         description == other.description &&
         modelType == other.modelType &&
         displayImageName == other.displayImageName &&
+        displaySystemImageName == other.displaySystemImageName &&
         indexed == other.indexed &&
         enumerable == other.enumerable &&
         persistedCacheKey == other.persistedCacheKey &&
@@ -188,6 +193,7 @@ class EntityInfo {
     description,
     modelType,
     displayImageName,
+    displaySystemImageName,
     indexed,
     enumerable,
     persistedCacheKey,
@@ -206,7 +212,8 @@ class EntityInfo {
   String toString() =>
       'EntityInfo(className: $className, identifier: $identifier, title: $title, '
       'pluralTitle: $pluralTitle, description: $description, modelType: $modelType, '
-      'displayImageName: $displayImageName, indexed: $indexed, enumerable: $enumerable, '
+      'displayImageName: $displayImageName, '
+      'displaySystemImageName: $displaySystemImageName, indexed: $indexed, enumerable: $enumerable, '
       'persistedCacheKey: $persistedCacheKey, schema: $schema, ownership: $ownership, '
       'valueQuery: $valueQuery, exportAs: $exportAs, importable: $importable, '
       'syncable: $syncable, '

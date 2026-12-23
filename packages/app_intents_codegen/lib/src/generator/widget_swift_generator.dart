@@ -2,6 +2,7 @@ import 'package:source_gen/source_gen.dart';
 
 import '../models/entity_info.dart';
 import '../models/widget_configuration_info.dart';
+import 'static_image.dart';
 
 /// Generates Swift code for a **WidgetKit Widget Extension** target from
 /// `@WidgetConfigurationSpec` declarations (#98).
@@ -787,12 +788,17 @@ class WidgetSwiftGenerator {
       args.add('subtitle: "\\($expr)"');
     }
 
+    final staticImage = staticImageArgument(
+      assetName: info.displayImageName,
+      systemName: info.displaySystemImageName,
+    );
+
     buffer.writeln(
       '$_indent${_pub}var displayRepresentation: DisplayRepresentation {',
     );
 
     if (image != null && image.dartType.endsWith('?')) {
-      // A nil image must fall back to a representation without one, since
+      // A nil image must fall back to the static one (or none), since
       // `.init(systemName:)` needs a non-optional name.
       buffer.writeln('$_indent${_indent}if let ${image.fieldName} {');
       final withImage = [
@@ -804,16 +810,15 @@ class WidgetSwiftGenerator {
         '${withImage.join(', ')})',
       );
       buffer.writeln('$_indent$_indent}');
+      final fallback = [...args, ?staticImage];
       buffer.writeln(
-        '$_indent${_indent}return DisplayRepresentation(${args.join(', ')})',
+        '$_indent${_indent}return DisplayRepresentation(${fallback.join(', ')})',
       );
     } else {
       if (image != null) {
         args.add('image: .init(systemName: ${image.fieldName})');
-      } else if (info.displayImageName != null) {
-        args.add(
-          'image: .init(named: "${_swiftLiteral(info.displayImageName!)}", isTemplate: true)',
-        );
+      } else if (staticImage != null) {
+        args.add(staticImage);
       }
       buffer.writeln(
         '$_indent${_indent}DisplayRepresentation(${args.join(', ')})',

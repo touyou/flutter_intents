@@ -992,6 +992,17 @@ final TaskPriority priority;
 
 適切な `typeDisplayRepresentation` と `caseDisplayRepresentations` を持つSwift `AppEnum` が生成されます。
 
+各ケースには画像も付けられます。システムの SF Symbol か、アセットカタログの画像を指定します：
+
+```dart
+@EnumCaseDisplay(title: 'Home', systemImageName: 'house') // SF Symbol
+home,
+@EnumCaseDisplay(title: 'Team', imageName: 'team') // asset catalog image
+team,
+```
+
+`@EntitySpec` にも、Entity 型に付ける同じ組み合わせ（`displaySystemImageName` と `displayImageName`）があります。1 つの宣言に両方を指定すると生成時にエラーになります。
+
 ## 実行モード
 
 コードジェネレータは `@IntentSpec` の設定に基づいて、3つの実行モードのいずれかを自動選択します。各モードは、生成されるSwiftコードがFlutterアプリとどのように通信するかを決定します。

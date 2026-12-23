@@ -57,10 +57,14 @@ class EnumCaseInfo {
   /// Optional asset image name for this case.
   final String? imageName;
 
+  /// Optional system SF Symbol name for this case.
+  final String? systemImageName;
+
   const EnumCaseInfo({
     required this.name,
     required this.displayTitle,
     this.imageName,
+    this.systemImageName,
   });
 
   @override
@@ -69,15 +73,18 @@ class EnumCaseInfo {
     if (other is! EnumCaseInfo) return false;
     return name == other.name &&
         displayTitle == other.displayTitle &&
-        imageName == other.imageName;
+        imageName == other.imageName &&
+        systemImageName == other.systemImageName;
   }
 
   @override
-  int get hashCode => Object.hash(name, displayTitle, imageName);
+  int get hashCode =>
+      Object.hash(name, displayTitle, imageName, systemImageName);
 
   @override
   String toString() =>
-      'EnumCaseInfo(name: $name, displayTitle: $displayTitle, imageName: $imageName)';
+      'EnumCaseInfo(name: $name, displayTitle: $displayTitle, imageName: $imageName, '
+      'systemImageName: $systemImageName)';
 }
 
 bool _listEquals<T>(List<T> a, List<T> b) {

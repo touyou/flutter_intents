@@ -1018,6 +1018,17 @@ final TaskPriority priority;
 
 This generates a Swift `AppEnum` with proper `typeDisplayRepresentation` and `caseDisplayRepresentations`.
 
+Each case can also show an image, either a system SF Symbol or an image from your asset catalog:
+
+```dart
+@EnumCaseDisplay(title: 'Home', systemImageName: 'house') // SF Symbol
+home,
+@EnumCaseDisplay(title: 'Team', imageName: 'team') // asset catalog image
+team,
+```
+
+`@EntitySpec` has the same pair for an entity type: `displaySystemImageName` and `displayImageName`. Setting both on one declaration is a generation error.
+
 ## Execution Modes
 
 The code generator automatically selects one of three execution modes based on your `@IntentSpec` configuration. Each mode determines how the generated Swift code communicates with your Flutter app.

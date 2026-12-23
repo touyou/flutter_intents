@@ -74,12 +74,24 @@ class EnumAnalyzer {
       final imageName = displayAnnotation
           ?.getField('imageName')
           ?.toStringValue();
+      final systemImageName = displayAnnotation
+          ?.getField('systemImageName')
+          ?.toStringValue();
+      if (imageName != null && systemImageName != null) {
+        throw InvalidGenerationSourceError(
+          '@EnumCaseDisplay on `${element.name}.${field.name}` sets both '
+          'imageName and systemImageName. Use imageName for an asset catalog '
+          'image or systemImageName for an SF Symbol, not both.',
+          element: field,
+        );
+      }
 
       cases.add(
         EnumCaseInfo(
           name: field.name!,
           displayTitle: displayTitle,
           imageName: imageName,
+          systemImageName: systemImageName,
         ),
       );
     }

@@ -19,7 +19,19 @@ class EntitySpec {
   ///
   /// Generates `DisplayRepresentation` with
   /// `.init(named: displayImageName, isTemplate: true)` image.
+  ///
+  /// The name is looked up in the asset catalog, so an SF Symbol name does not
+  /// work here. Use [displaySystemImageName] for those.
   final String? displayImageName;
+
+  /// Optional system SF Symbol name for entity display representation
+  /// (e.g. `'person.2'`).
+  ///
+  /// Generates `DisplayRepresentation` with
+  /// `.init(systemName: displaySystemImageName)` image. An `@EntityImage` field
+  /// takes precedence; this is the fallback when that field is `null`. Cannot be
+  /// combined with [displayImageName].
+  final String? displaySystemImageName;
 
   /// Whether to generate `IndexedEntity` conformance for Spotlight search.
   ///
@@ -189,6 +201,7 @@ class EntitySpec {
     required this.pluralTitle,
     this.description,
     this.displayImageName,
+    this.displaySystemImageName,
     this.indexed = false,
     this.enumerable = false,
     this.persistedCacheKey,

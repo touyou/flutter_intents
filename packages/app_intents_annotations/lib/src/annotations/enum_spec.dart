@@ -43,7 +43,21 @@ class EnumCaseDisplay {
   ///
   /// When set, generates `DisplayRepresentation` with
   /// `.init(named: imageName, isTemplate: true)` image.
+  ///
+  /// The name is looked up in the asset catalog, so an SF Symbol name does not
+  /// work here. Use [systemImageName] for those.
   final String? imageName;
 
-  const EnumCaseDisplay({required this.title, this.imageName});
+  /// Optional system SF Symbol name for this enum case (e.g. `'house'`).
+  ///
+  /// When set, generates `DisplayRepresentation` with
+  /// `.init(systemName: systemImageName)` image. Cannot be combined with
+  /// [imageName].
+  final String? systemImageName;
+
+  const EnumCaseDisplay({
+    required this.title,
+    this.imageName,
+    this.systemImageName,
+  });
 }
