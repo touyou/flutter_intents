@@ -112,7 +112,8 @@ class TaskEntitySpec extends EntitySpecBase<Task> {}
 | title | String | Yes | Singular display name |
 | pluralTitle | String | Yes | Plural display name |
 | description | String | No | Entity description |
-| displayImageName | String? | No | Static image name for entity type |
+| displayImageName | String? | No | Asset catalog image shown for the entity type |
+| displaySystemImageName | String? | No | SF Symbol shown for the entity type (e.g. `person.2`). Not with `displayImageName` |
 | indexed | bool | No | Enable Spotlight indexing (iOS 26+, default: false) |
 | enumerable | bool | No | Generate EnumerableEntityQuery (default: false) |
 
@@ -197,7 +198,8 @@ Annotation for defining display properties of enum cases.
 | Property | Type | Required | Description |
 |----------|------|----------|-------------|
 | title | String | Yes | Case display name |
-| imageName | String | No | Asset/SF Symbol name for `.init(named:isTemplate:)` image |
+| imageName | String? | No | Asset catalog image name, emitted as `.init(named:isTemplate:)` |
+| systemImageName | String? | No | SF Symbol name (e.g. `house`), emitted as `.init(systemName:)`. Not with `imageName` |
 
 ### File Structure
 

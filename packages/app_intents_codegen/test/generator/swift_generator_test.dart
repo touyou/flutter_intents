@@ -1655,6 +1655,68 @@ void main() {
         },
       );
 
+      test('generates displayRepresentation with displaySystemImageName', () {
+        final result = generator.generateEntity(
+          EntityInfo(
+            className: 'TeamEntity',
+            identifier: 'com.example.team',
+            title: 'Team',
+            pluralTitle: 'Teams',
+            displaySystemImageName: 'person.2',
+            properties: [
+              EntityPropertyInfo(
+                fieldName: 'id',
+                dartType: 'String',
+                role: EntityPropertyRole.id,
+              ),
+              EntityPropertyInfo(
+                fieldName: 'name',
+                dartType: 'String',
+                role: EntityPropertyRole.title,
+              ),
+            ],
+          ),
+        );
+
+        expect(result, contains('image: .init(systemName: "person.2")'));
+        expect(result, isNot(contains('named:')));
+      });
+
+      test(
+        'displaySystemImageName is fallback for a nullable @EntityImage',
+        () {
+          final result = generator.generateEntity(
+            EntityInfo(
+              className: 'TeamEntity',
+              identifier: 'com.example.team',
+              title: 'Team',
+              pluralTitle: 'Teams',
+              displaySystemImageName: 'person.2',
+              properties: [
+                EntityPropertyInfo(
+                  fieldName: 'id',
+                  dartType: 'String',
+                  role: EntityPropertyRole.id,
+                ),
+                EntityPropertyInfo(
+                  fieldName: 'name',
+                  dartType: 'String',
+                  role: EntityPropertyRole.title,
+                ),
+                EntityPropertyInfo(
+                  fieldName: 'iconName',
+                  dartType: 'String?',
+                  role: EntityPropertyRole.image,
+                ),
+              ],
+            ),
+          );
+
+          expect(result, contains('image: .init(systemName: iconName)'));
+          expect(result, contains('image: .init(systemName: "person.2")'));
+        },
+      );
+
       test('generates EnumerableEntityQuery extension when enumerable', () {
         final entityInfo = EntityInfo(
           className: 'TeamEntity',
@@ -2517,6 +2579,32 @@ void main() {
           contains(
             '.feed: .init(title: "Feed", '
             'image: .init(named: "feed", isTemplate: true))',
+          ),
+        );
+        expect(result, contains('.explore: "Explore"'));
+      });
+
+      test('generates caseDisplayRepresentations with SF Symbol', () {
+        final result = generator.generateEnum(
+          EnumInfo(
+            className: 'FeedCategory',
+            identifier: 'com.example.category',
+            title: 'Category',
+            cases: [
+              EnumCaseInfo(
+                name: 'feed',
+                displayTitle: 'Feed',
+                systemImageName: 'house',
+              ),
+              EnumCaseInfo(name: 'explore', displayTitle: 'Explore'),
+            ],
+          ),
+        );
+
+        expect(
+          result,
+          contains(
+            '.feed: .init(title: "Feed", image: .init(systemName: "house")),',
           ),
         );
         expect(result, contains('.explore: "Explore"'));

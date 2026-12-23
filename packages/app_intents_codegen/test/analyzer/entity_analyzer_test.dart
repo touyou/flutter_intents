@@ -1,6 +1,7 @@
 // ignore_for_file: unnecessary_non_null_assertion
 import 'package:app_intents_codegen/src/analyzer/entity_analyzer.dart';
 import 'package:app_intents_codegen/src/models/entity_info.dart';
+import 'package:source_gen/source_gen.dart';
 import 'package:test/test.dart';
 
 import '../test_utils.dart';
@@ -194,6 +195,49 @@ void main() {
 
         expect(result, isNotNull);
         expect(result!.displayImageName, equals('team'));
+      });
+
+      test('extracts displaySystemImageName when provided', () async {
+        final library = await resolveSource('''
+          import 'package:app_intents_annotations/app_intents_annotations.dart';
+
+          @EntitySpec(
+            identifier: 'com.example.team',
+            title: 'Team',
+            pluralTitle: 'Teams',
+            displaySystemImageName: 'person.2',
+          )
+          class TeamEntity extends EntitySpecBase<Team> {}
+
+          class Team {}
+        ''');
+
+        final result = analyzer.analyze(findClass(library, 'TeamEntity'));
+
+        expect(result!.displaySystemImageName, equals('person.2'));
+        expect(result.displayImageName, isNull);
+      });
+
+      test('rejects displayImageName with displaySystemImageName', () async {
+        final library = await resolveSource('''
+          import 'package:app_intents_annotations/app_intents_annotations.dart';
+
+          @EntitySpec(
+            identifier: 'com.example.team',
+            title: 'Team',
+            pluralTitle: 'Teams',
+            displayImageName: 'team',
+            displaySystemImageName: 'person.2',
+          )
+          class TeamEntity extends EntitySpecBase<Team> {}
+
+          class Team {}
+        ''');
+
+        expect(
+          () => analyzer.analyze(findClass(library, 'TeamEntity')),
+          throwsA(isA<InvalidGenerationSourceError>()),
+        );
       });
 
       test('extracts indexed when set to true', () async {

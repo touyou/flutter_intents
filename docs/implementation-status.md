@@ -126,6 +126,7 @@ Past entries are a record: the current rules live in `CLAUDE.md` (agent guide),
     - Entity `DisplayRepresentation` with SF Symbol image support
     - AppEnum generation with `typeDisplayRepresentation` and `caseDisplayRepresentations` (with optional image)
     - Entity `displayImageName` for type-level static image (asset bundle `named:`)
+    - `displaySystemImageName` / `@EnumCaseDisplay(systemImageName:)` for system SF Symbols (`systemName:`); setting both the asset and the symbol is a generation error
     - `EnumerableEntityQuery` extension generation (when `enumerable: true`)
     - `IndexedEntity` extension with `CSSearchableItemAttributeSet` (when `indexed: true`, iOS 26+)
     - AppShortcut phrase `{paramName}` → `\(\.$paramName)` conversion

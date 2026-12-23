@@ -1,4 +1,5 @@
 import 'package:app_intents_codegen/src/analyzer/enum_analyzer.dart';
+import 'package:source_gen/source_gen.dart';
 import 'package:test/test.dart';
 
 import '../test_utils.dart';
@@ -114,6 +115,46 @@ void main() {
         expect(result!.cases[0].imageName, equals('feed'));
         expect(result.cases[1].imageName, isNull);
         expect(result.cases[2].imageName, isNull);
+      });
+
+      test('extracts systemImageName from @EnumCaseDisplay', () async {
+        final library = await resolveSource('''
+          import 'package:app_intents_annotations/app_intents_annotations.dart';
+
+          @EnumSpec(identifier: 'com.example.category', title: 'Category')
+          enum FeedCategory {
+            @EnumCaseDisplay(title: 'Feed', systemImageName: 'house')
+            feed,
+            explore,
+          }
+        ''');
+
+        final result = analyzer.analyze(findEnum(library, 'FeedCategory'));
+
+        expect(result!.cases[0].systemImageName, equals('house'));
+        expect(result.cases[0].imageName, isNull);
+        expect(result.cases[1].systemImageName, isNull);
+      });
+
+      test('rejects imageName with systemImageName', () async {
+        final library = await resolveSource('''
+          import 'package:app_intents_annotations/app_intents_annotations.dart';
+
+          @EnumSpec(identifier: 'com.example.category', title: 'Category')
+          enum FeedCategory {
+            @EnumCaseDisplay(
+              title: 'Feed',
+              imageName: 'feed',
+              systemImageName: 'house',
+            )
+            feed,
+          }
+        ''');
+
+        expect(
+          () => analyzer.analyze(findEnum(library, 'FeedCategory')),
+          throwsA(isA<InvalidGenerationSourceError>()),
+        );
       });
     });
 

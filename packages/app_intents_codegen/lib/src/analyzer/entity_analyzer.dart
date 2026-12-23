@@ -81,6 +81,9 @@ class EntityAnalyzer {
     final displayImageName = annotation
         .getField('displayImageName')
         ?.toStringValue();
+    final displaySystemImageName = annotation
+        .getField('displaySystemImageName')
+        ?.toStringValue();
     final indexed = annotation.getField('indexed')?.toBoolValue() ?? false;
     final enumerable =
         annotation.getField('enumerable')?.toBoolValue() ?? false;
@@ -118,6 +121,15 @@ class EntityAnalyzer {
       );
     }
 
+    if (displayImageName != null && displaySystemImageName != null) {
+      throw InvalidGenerationSourceError(
+        '@EntitySpec on `${element.name}` sets both displayImageName and '
+        'displaySystemImageName. Use displayImageName for an asset catalog '
+        'image or displaySystemImageName for an SF Symbol, not both.',
+        element: element,
+      );
+    }
+
     final modelType = _extractModelType(element);
     final properties = _extractProperties(element);
     _validateExport(element, exportAs, properties);
@@ -147,6 +159,7 @@ class EntityAnalyzer {
       modelType: modelType,
       properties: properties,
       displayImageName: displayImageName,
+      displaySystemImageName: displaySystemImageName,
       indexed: indexed,
       enumerable: enumerable,
       persistedCacheKey: persistedCacheKey,

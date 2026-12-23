@@ -13,6 +13,7 @@ import 'dart:io';
 import 'package:app_intents_codegen/src/experimental/experimental_features.dart';
 import 'package:app_intents_codegen/src/generator/swift_generator.dart';
 import 'package:app_intents_codegen/src/models/entity_info.dart';
+import 'package:app_intents_codegen/src/models/enum_info.dart';
 import 'package:app_intents_codegen/src/models/intent_info.dart';
 import 'package:app_intents_codegen/src/models/snippet_info.dart';
 import 'package:app_intents_codegen/src/models/union_info.dart';
@@ -276,6 +277,7 @@ void main(List<String> args) {
     enumerable: true,
     indexed: true,
     suggestedLimit: 10,
+    displaySystemImageName: 'person.2',
     properties: [
       EntityPropertyInfo(
         fieldName: 'id',
@@ -389,7 +391,24 @@ void main(List<String> args) {
     ],
   );
 
+  // SF Symbol, asset catalog and image-less enum cases.
+  const tabEnum = EnumInfo(
+    className: 'TabEnum',
+    identifier: 'com.example.app.tab',
+    title: 'Tab',
+    cases: [
+      EnumCaseInfo(
+        name: 'home',
+        displayTitle: 'Home',
+        systemImageName: 'house',
+      ),
+      EnumCaseInfo(name: 'team', displayTitle: 'Team', imageName: 'team'),
+      EnumCaseInfo(name: 'other', displayTitle: 'Other'),
+    ],
+  );
+
   final swift = gen.generateAll(
+    enums: const [tabEnum],
     intents: [
       sendIntent,
       dialogIntent,

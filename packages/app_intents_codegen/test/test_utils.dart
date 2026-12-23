@@ -169,6 +169,7 @@ Future<LibraryElement> resolveSource(String source) async {
           final String pluralTitle;
           final String? description;
           final String? displayImageName;
+          final String? displaySystemImageName;
           final bool indexed;
           final bool enumerable;
           final String? persistedCacheKey;
@@ -187,6 +188,7 @@ Future<LibraryElement> resolveSource(String source) async {
             required this.pluralTitle,
             this.description,
             this.displayImageName,
+            this.displaySystemImageName,
             this.indexed = false,
             this.enumerable = false,
             this.persistedCacheKey,
@@ -267,10 +269,12 @@ Future<LibraryElement> resolveSource(String source) async {
         class EnumCaseDisplay {
           final String title;
           final String? imageName;
+          final String? systemImageName;
 
           const EnumCaseDisplay({
             required this.title,
             this.imageName,
+            this.systemImageName,
           });
         }
       ''',
