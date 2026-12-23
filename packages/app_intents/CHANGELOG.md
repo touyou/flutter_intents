@@ -1,3 +1,8 @@
+## 0.23.0
+
+- Version bump to align with `app_intents_codegen`.
+- No API changes
+
 ## 0.22.0
 
 - Version bump to align with `app_intents_codegen`.
