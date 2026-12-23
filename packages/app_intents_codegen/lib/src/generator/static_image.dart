@@ -13,5 +13,9 @@ String? staticImageArgument({String? assetName, String? systemName}) {
   return null;
 }
 
-String _escape(String value) =>
-    value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+String _escape(String value) => value
+    .replaceAll('\\', '\\\\')
+    .replaceAll('"', '\\"')
+    .replaceAll('\n', '\\n')
+    .replaceAll('\r', '\\r')
+    .replaceAll('\t', '\\t');
