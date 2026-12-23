@@ -1,3 +1,8 @@
+## 0.23.0
+
+- iOS: `@EnumCaseDisplay(systemImageName:)` and `@EntitySpec(displaySystemImageName:)` are generated as `.init(systemName:)`. Setting both the asset name and the symbol name on one declaration is a generation error (#239).
+- `generate_widget_swift`: when a nullable `@EntityImage` is `nil`, the entity now shows its `displayImageName` / `displaySystemImageName` instead of no image, like the app generator. If you use `displayImageName` this way, the asset must also be in the widget extension's asset catalog (#239).
+
 ## 0.22.0
 
 - Android: an intent declared `implementation: IntentImplementation.kotlin` no longer routes to a Dart handler (where it failed with `handlerNotFound`). The generated AppFunction calls a handler registered with `AppFunctionsBridge.registerNativeHandler(identifier) { params -> json }`, and fails with `AppFunctionAppUnknownException` when none is registered. Swift-implemented intents are no longer emitted for Android. Regenerate your Kotlin (#206).

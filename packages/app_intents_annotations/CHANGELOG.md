@@ -1,3 +1,7 @@
+## 0.23.0
+
+- `@EnumCaseDisplay(systemImageName:)` and `@EntitySpec(displaySystemImageName:)` show a system SF Symbol (e.g. `house`) for an enum case or an entity type. `imageName` / `displayImageName` only look up the asset catalog (#239).
+
 ## 0.22.0
 
 - Version bump to align with `app_intents_codegen`.
