@@ -531,7 +531,7 @@ Task {
 }
 ```
 
-A cold start can run the intent before the handler is registered, so the call waits for it up to `executorWaitTimeout` (5 seconds by default) and then fails with `NATIVE_HANDLER_NOT_REGISTERED`. With `supportedModes: IntentMode.foreground` the app opens and the same handler runs. With `urlScheme`, the intent only opens the URL and needs no handler. `generate_swift` leaves Kotlin-implemented intents out, since they exist on Android only; an `@AppShortcut` for one is a generation error.
+A cold start can run the intent before the handler is registered, so the call waits for it up to `executorWaitTimeout` (5 seconds by default) and then fails with `NATIVE_HANDLER_NOT_REGISTERED`. Each process has its own `FlutterBridge.shared`: if an app extension can run the intent, register the handler there too. With `supportedModes: IntentMode.foreground` the app opens and the same handler runs. With `urlScheme`, the intent only opens the URL and needs no handler. `generate_swift` leaves Kotlin-implemented intents out, since they exist on Android only; an `@AppShortcut` for one is a generation error.
 
 #### Kotlin Implementation
 

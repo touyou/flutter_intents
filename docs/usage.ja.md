@@ -511,7 +511,7 @@ Task {
 }
 ```
 
-コールドスタートではハンドラの登録より先に intent が動くことがあるので、`executorWaitTimeout`（既定は 5 秒）まで登録を待ち、間に合わなければ `NATIVE_HANDLER_NOT_REGISTERED` で失敗します。`supportedModes: IntentMode.foreground` ではアプリを開いてから同じハンドラを動かします。`urlScheme` を付けた intent は URL を開くだけなので、ハンドラは要りません。Kotlin 実装の intent は Android にしか無いので、`generate_swift` は出力しません。それを指す `@AppShortcut` があると生成エラーになります。
+コールドスタートではハンドラの登録より先に intent が動くことがあるので、`executorWaitTimeout`（既定は 5 秒）まで登録を待ち、間に合わなければ `NATIVE_HANDLER_NOT_REGISTERED` で失敗します。`FlutterBridge.shared` はプロセスごとに別なので、App Extension で動くことがある intent は、そちらでもハンドラを登録します。`supportedModes: IntentMode.foreground` ではアプリを開いてから同じハンドラを動かします。`urlScheme` を付けた intent は URL を開くだけなので、ハンドラは要りません。Kotlin 実装の intent は Android にしか無いので、`generate_swift` は出力しません。それを指す `@AppShortcut` があると生成エラーになります。
 
 #### Kotlin実装
 
