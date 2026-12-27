@@ -91,6 +91,37 @@ struct FlutterBridgeTests {
         }
     }
 
+    @Test("invokeNative runs the Swift handler and never the Flutter executor")
+    func invokeNativeRunsRegisteredHandler() async throws {
+        try await withExecutorWaitTimeout(0.3) { bridge in
+            await bridge.setIntentExecutor { _, _ in "flutter" }
+            await bridge.registerHandler("NativeIntent") { _ in "swift" }
+
+            let result = try await bridge.invokeNative(intent: "NativeIntent", params: [:])
+            #expect(result as? String == "swift")
+
+            await bridge.unregisterHandler("NativeIntent")
+            do {
+                _ = try await bridge.invokeNative(intent: "NativeIntent", params: [:])
+                Issue.record("Expected NATIVE_HANDLER_NOT_REGISTERED error")
+            } catch AppIntentError.custom(let code, _) {
+                #expect(code == "NATIVE_HANDLER_NOT_REGISTERED")
+            }
+        }
+    }
+
+    @Test("invokeNative waits for a handler registered during a cold start")
+    func invokeNativeWaitsForLateHandler() async throws {
+        try await withExecutorWaitTimeout(5) { bridge in
+            async let result = bridge.invokeNative(intent: "LateIntent", params: [:]) as? String
+            try await Task.sleep(nanoseconds: 150_000_000)
+            await bridge.registerHandler("LateIntent") { _ in "late" }
+            let value = try await result
+            #expect(value == "late")
+            await bridge.unregisterHandler("LateIntent")
+        }
+    }
+
     @Test("A new bridge starts with the 5-second default")
     func executorWaitTimeoutDefault() async {
         // A fresh instance, because `shared` carries whatever earlier tests set.

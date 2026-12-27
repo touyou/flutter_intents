@@ -518,6 +518,21 @@ Use for iOS-specific APIs or performance-critical operations:
 class QuickActionIntentSpec extends IntentSpecBase {}
 ```
 
+`generate_swift` still declares the intent, but its `perform()` calls a handler you register in Swift instead of the Dart side, so no Flutter engine is needed. Register it at startup, in `AppDelegate`'s `didFinishLaunchingWithOptions`. The handler receives the same params map a Dart handler would:
+
+```swift
+import AppIntentsBridge
+
+Task {
+    await FlutterBridge.shared.registerHandler("QuickActionIntent") { params in
+        // ...
+        return [String: Any]()
+    }
+}
+```
+
+A cold start can run the intent before the handler is registered, so the call waits for it up to `executorWaitTimeout` (5 seconds by default) and then fails with `NATIVE_HANDLER_NOT_REGISTERED`. With `supportedModes: IntentMode.foreground` the app opens and the same handler runs. With `urlScheme`, the intent only opens the URL and needs no handler. `generate_swift` leaves Kotlin-implemented intents out, since they exist on Android only; an `@AppShortcut` for one is a generation error.
+
 #### Kotlin Implementation
 
 Use for Android-specific APIs:

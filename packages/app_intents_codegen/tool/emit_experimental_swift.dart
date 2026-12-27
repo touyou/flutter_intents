@@ -266,6 +266,16 @@ void main(List<String> args) {
     ],
   );
 
+  // A Swift-implemented intent: perform() calls the host's native handler.
+  const nativeIntent = IntentInfo(
+    className: 'QuickActionIntent',
+    identifier: 'com.example.app.quickAction',
+    title: 'Quick Action',
+    implementation: IntentImplementationType.swift,
+    supportedModes: IntentModeType.foreground,
+    parameters: [],
+  );
+
   // #151: a capped suggestion list. Enumerable + indexed, so allEntities()
   // and reindexAllEntities() both have to reach the uncapped
   // completeEntities() helper rather than suggestedEntities().
@@ -412,6 +422,7 @@ void main(List<String> args) {
     intents: [
       sendIntent,
       dialogIntent,
+      nativeIntent,
       playIntent,
       lookupIntent,
       watchListIntent,

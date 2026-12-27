@@ -1,3 +1,7 @@
+## Unreleased
+
+- iOS: `AppIntentsBridge` gained `FlutterBridge.invokeNative(intent:params:)`, which generated Swift calls for Swift-implemented intents. It runs a handler registered with `registerHandler` and never falls back to Flutter (#227).
+
 ## 0.23.0
 
 - Version bump to align with `app_intents_codegen`.

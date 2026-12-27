@@ -104,9 +104,7 @@ class SwiftGenerator {
     // Import statements
     buffer.writeln('import AppIntents');
     final needsBridge =
-        (info.urlScheme == null &&
-            info.supportedModes != IntentModeType.foreground) ||
-        info.parameters.any((p) => p.entityType != null);
+        _usesBridge(info) || info.parameters.any((p) => p.entityType != null);
     if (needsBridge) {
       buffer.writeln('import AppIntentsBridge');
     }
@@ -427,15 +425,32 @@ class SwiftGenerator {
   /// Whether the intent uses cache mode (needs `import app_intents`).
   bool _needsCacheImport(IntentInfo info) {
     return info.urlScheme == null &&
-        info.supportedModes == IntentModeType.foreground;
+        info.supportedModes == IntentModeType.foreground &&
+        !_isSwiftImplemented(info);
   }
+
+  /// Whether `perform()` goes through `FlutterBridge` (needs
+  /// `import AppIntentsBridge`).
+  bool _usesBridge(IntentInfo info) =>
+      info.urlScheme == null && !_needsCacheImport(info);
+
+  /// Whether the host app implements the intent in Swift.
+  bool _isSwiftImplemented(IntentInfo info) =>
+      info.implementation == IntentImplementationType.swift;
+
+  /// The `FlutterBridge` method `perform()` calls. A Swift-implemented intent
+  /// has no Dart handler, so it must not fall back to the Flutter executor.
+  String _bridgeMethod(IntentInfo info) =>
+      _isSwiftImplemented(info) ? 'invokeNative' : 'invoke';
 
   /// Writes the perform method to the buffer, dispatching based on execution mode.
   ///
   /// Three modes:
   /// 1. URL scheme: urlScheme is set → opens URL
   /// 2. Cache: supportedModes is foreground without urlScheme → caches to UserDefaults
-  /// 3. FlutterBridge: default → direct MethodChannel via FlutterBridge actor
+  /// 3. FlutterBridge: default → direct MethodChannel via FlutterBridge actor,
+  ///    or the host's Swift handler for a Swift-implemented intent (which also
+  ///    takes this path in the foreground: there is no Dart side to cache for)
   void _writePerformMethod(
     StringBuffer buffer,
     IntentInfo info, {
@@ -443,7 +458,7 @@ class SwiftGenerator {
   }) {
     if (info.urlScheme != null) {
       _writeUrlSchemePerformMethod(buffer, info, nativeRichTypes);
-    } else if (info.supportedModes == IntentModeType.foreground) {
+    } else if (_needsCacheImport(info)) {
       _writeCachePerformMethod(buffer, info, nativeRichTypes);
     } else {
       _writeFlutterBridgePerformMethod(buffer, info, nativeRichTypes);
@@ -878,7 +893,7 @@ class SwiftGenerator {
       }
       buffer.writeln(
         '$baseIndent${invokePrefix ?? _invokeBinding(info)} '
-        'try await FlutterBridge.shared.invoke(',
+        'try await FlutterBridge.shared.${_bridgeMethod(info)}(',
       );
       buffer.writeln('$baseIndent${_indent}intent: "${info.identifier}",');
       buffer.writeln('$baseIndent${_indent}params: params');
@@ -892,7 +907,7 @@ class SwiftGenerator {
     // Fast path: no ValueState opt-in → emit the dict literal inline as before.
     buffer.writeln(
       '$baseIndent${invokePrefix ?? _invokeBinding(info)} '
-      'try await FlutterBridge.shared.invoke(',
+      'try await FlutterBridge.shared.${_bridgeMethod(info)}(',
     );
     // The bridge key must be the @IntentSpec identifier: that is what the
     // generated Dart `registerIntentHandler` registers under, and the plugin
@@ -3130,19 +3145,18 @@ class SwiftGenerator {
     String? appIntentsPackage,
     List<String> includedPackages = const [],
   }) {
+    _validateShortcutImplementations(shortcuts, intents);
+    // A Kotlin-implemented intent exists on Android only.
+    intents = intents
+        .where((i) => i.implementation != IntentImplementationType.kotlin)
+        .toList();
     _validateDualIdentifierUsage(intents, entities);
 
     final buffer = StringBuffer();
 
     // Single import at the top
     buffer.writeln('import AppIntents');
-    final needsBridge =
-        entities.isNotEmpty ||
-        intents.any(
-          (i) =>
-              i.urlScheme == null &&
-              i.supportedModes != IntentModeType.foreground,
-        );
+    final needsBridge = entities.isNotEmpty || intents.any(_usesBridge);
     if (needsBridge) {
       buffer.writeln('import AppIntentsBridge');
     }
@@ -3247,6 +3261,27 @@ class SwiftGenerator {
     }
 
     return buffer.toString();
+  }
+
+  /// Rejects an App Shortcut for a Kotlin-implemented intent: the intent is
+  /// left out of the Swift output, so the shortcut would name a missing type.
+  void _validateShortcutImplementations(
+    List<AppShortcutInfo> shortcuts,
+    List<IntentInfo> intents,
+  ) {
+    final kotlinClasses = intents
+        .where((i) => i.implementation == IntentImplementationType.kotlin)
+        .map((i) => i.className)
+        .toSet();
+    for (final shortcut in shortcuts) {
+      if (!kotlinClasses.contains(shortcut.intentClassName)) continue;
+      throw InvalidGenerationSourceError(
+        'The App Shortcut "${shortcut.shortTitle}" uses '
+        '`${shortcut.intentClassName}`, which is declared '
+        '`implementation: IntentImplementation.kotlin` and does not exist on '
+        'iOS. Remove the shortcut, or implement the intent in Dart or Swift.',
+      );
+    }
   }
 
   /// Rejects the one combination a dual identifier (#132) cannot serve: an
