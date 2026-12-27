@@ -351,6 +351,8 @@ The SwiftGenerator auto-selects the execution mode based on `@IntentSpec` config
 | null | `foreground` | Cache | Caches params to UserDefaults, app opens, Flutter reads pending |
 | null | null/`background` | FlutterBridge | Direct MethodChannel via `FlutterBridge.shared.invoke()` |
 
+`implementation: IntentImplementation.swift` without a `urlScheme` always calls the host's Swift handler through `FlutterBridge.shared.invokeNative()`, in the foreground too: no Dart handler exists for it. `kotlin` intents are left out of the Swift output, as `swift` ones are of the Kotlin output.
+
 ### WWDC26 Experimental Code Generation
 New WWDC26 App Intents APIs are emitted **opt-in (default OFF)**. They cannot use
 `@available` gating because the symbols **do not exist in the stable SDK at all** —

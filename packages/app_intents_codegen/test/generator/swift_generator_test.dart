@@ -2192,6 +2192,103 @@ void main() {
       });
     });
 
+    group('native implementations', () {
+      IntentInfo intent(
+        IntentImplementationType implementation, {
+        IntentModeType? supportedModes,
+        String? urlScheme,
+      }) => IntentInfo(
+        className: 'NativeIntent',
+        identifier: 'com.example.native',
+        title: 'Native',
+        implementation: implementation,
+        parameters: [
+          IntentParamInfo(
+            fieldName: 'title',
+            dartType: 'String',
+            title: 'Title',
+            isOptional: false,
+          ),
+        ],
+        supportedModes: supportedModes,
+        urlScheme: urlScheme,
+      );
+
+      test('a Swift-implemented intent calls the native handler', () {
+        final result = generator.generateAll(
+          intents: [intent(IntentImplementationType.swift)],
+        );
+
+        expect(result, contains('import AppIntentsBridge'));
+        expect(result, contains('FlutterBridge.shared.invokeNative('));
+        expect(result, contains('intent: "com.example.native"'));
+        expect(result, contains('"title": title'));
+        expect(result, isNot(contains('FlutterBridge.shared.invoke(')));
+      });
+
+      test('a foreground Swift-implemented intent does not cache params', () {
+        final info = intent(
+          IntentImplementationType.swift,
+          supportedModes: IntentModeType.foreground,
+        );
+
+        for (final result in [
+          generator.generateAll(intents: [info]),
+          generator.generateIntent(info),
+        ]) {
+          expect(result, contains('import AppIntentsBridge'));
+          expect(result, contains('openAppWhenRun'));
+          expect(result, contains('FlutterBridge.shared.invokeNative('));
+          expect(result, isNot(contains('import app_intents')));
+          expect(result, isNot(contains('setPendingAction')));
+        }
+      });
+
+      test('a Swift-implemented intent with a URL scheme opens the URL', () {
+        final result = generator.generateAll(
+          intents: [intent(IntentImplementationType.swift, urlScheme: 'app')],
+        );
+
+        expect(result, contains('UIApplication.shared.open'));
+        expect(result, isNot(contains('FlutterBridge')));
+      });
+
+      test('a Dart-implemented intent still goes to Flutter', () {
+        final result = generator.generateAll(
+          intents: [intent(IntentImplementationType.dart)],
+        );
+
+        expect(result, contains('FlutterBridge.shared.invoke('));
+        expect(result, isNot(contains('invokeNative')));
+      });
+
+      test('a Kotlin-implemented intent is left out', () {
+        final result = generator.generateAll(
+          intents: [intent(IntentImplementationType.kotlin)],
+        );
+
+        expect(result, isNot(contains('NativeIntent')));
+        expect(result, isNot(contains('import AppIntentsBridge')));
+      });
+
+      test('an App Shortcut for a Kotlin-implemented intent is an error', () {
+        expect(
+          () => generator.generateAll(
+            intents: [intent(IntentImplementationType.kotlin)],
+            shortcuts: [
+              AppShortcutInfo(
+                intentClassName: 'NativeIntent',
+                phrases: ['Run it'],
+                shortTitle: 'Run',
+                systemImageName: 'star',
+              ),
+            ],
+          ),
+          throwsA(isA<InvalidGenerationSourceError>()),
+        );
+      });
+    });
+
     group('generateAppShortcutsProvider', () {
       test('generates AppShortcutsProvider with single shortcut', () {
         final shortcuts = [

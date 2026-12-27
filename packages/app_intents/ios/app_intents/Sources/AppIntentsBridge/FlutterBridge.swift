@@ -161,8 +161,8 @@ public actor FlutterBridge {
     /// The initial value of ``executorWaitTimeout``: 5 seconds.
     public static let defaultExecutorWaitTimeout: TimeInterval = 5.0
 
-    /// How long `invoke`, `queryEntities`, `suggestedEntities` and `queryValues`
-    /// wait for their executor to be set before failing, in seconds.
+    /// How long `invoke`, `invokeNative`, `queryEntities`, `suggestedEntities` and `queryValues`
+    /// wait for their executor or handler to be set before failing, in seconds.
     ///
     /// Lower it to fail fast in a process that never gets executors, such as
     /// an App Intents extension; raise it for an app that wires its executors
@@ -217,6 +217,47 @@ public actor FlutterBridge {
         // Wait for Flutter executor to be set
         let executor = try await waitForIntentExecutor()
         return try await executor(intent, params)
+    }
+
+    /// Invokes the Swift handler of an intent declared
+    /// `@IntentSpec(implementation: IntentImplementation.swift)`.
+    ///
+    /// Unlike ``invoke(intent:params:)`` it never falls back to Flutter, so it
+    /// needs no Flutter engine. A cold start can run the intent before the app
+    /// has called ``registerHandler(_:handler:)``, so it waits up to
+    /// ``executorWaitTimeout`` seconds for the handler.
+    ///
+    /// - Parameters:
+    ///   - intent: The identifier of the intent to invoke
+    ///   - params: Parameters to pass to the intent handler
+    /// - Returns: The result returned by the intent handler
+    /// - Throws: `AppIntentError.custom("NATIVE_HANDLER_NOT_REGISTERED", …)` if
+    ///           no handler appears in time, or any error the handler throws
+    public func invokeNative(intent: String, params: sending [String: Any]) async throws -> sending Any {
+        let handler = try await waitForNativeHandler(intent)
+        return try await handler(params)
+    }
+
+    /// Waits for a Swift handler to be registered with timeout
+    private func waitForNativeHandler(_ intent: String) async throws -> @Sendable (sending Any) async throws -> sending Any {
+        if let handler = intentHandlers[intent] {
+            return handler
+        }
+
+        var polls = 0
+        while polls < executorWaitRetries {
+            polls += 1
+            try await Task.sleep(nanoseconds: 100_000_000)
+            if let handler = intentHandlers[intent] {
+                return handler
+            }
+        }
+
+        throw AppIntentError.custom(
+            code: "NATIVE_HANDLER_NOT_REGISTERED",
+            message: "No Swift handler registered for \(intent). "
+                + "Call FlutterBridge.shared.registerHandler() at startup."
+        )
     }
 
     /// Waits for the intent executor to be set with timeout

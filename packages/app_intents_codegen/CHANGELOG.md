@@ -1,3 +1,7 @@
+## Unreleased
+
+- iOS: an intent declared `implementation: IntentImplementation.swift` no longer routes to a Dart handler, which never existed. The generated `perform()` calls the handler registered with `FlutterBridge.shared.registerHandler(identifier)` and fails with `NATIVE_HANDLER_NOT_REGISTERED` when none is registered; in the foreground it no longer caches params for Dart. Kotlin-implemented intents are no longer emitted for iOS, and an `@AppShortcut` for one is a generation error. Regenerate your Swift; it needs the `AppIntentsBridge` from the same release (#227).
+
 ## 0.23.0
 
 - iOS: `@EnumCaseDisplay(systemImageName:)` and `@EntitySpec(displaySystemImageName:)` are generated as `.init(systemName:)`. Setting both the asset name and the symbol name on one declaration is a generation error (#239).

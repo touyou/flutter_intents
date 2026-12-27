@@ -498,6 +498,21 @@ iOS固有APIやパフォーマンスが重要な場合:
 class QuickActionIntentSpec extends IntentSpecBase {}
 ```
 
+`generate_swift` は intent の宣言を出しますが、`perform()` は Dart ではなく Swift で登録したハンドラを呼ぶので、Flutter エンジンは要りません。登録は起動時に、`AppDelegate` の `didFinishLaunchingWithOptions` で行います。ハンドラは Dart のハンドラと同じ params の Map を受け取ります:
+
+```swift
+import AppIntentsBridge
+
+Task {
+    await FlutterBridge.shared.registerHandler("QuickActionIntent") { params in
+        // ...
+        return [String: Any]()
+    }
+}
+```
+
+コールドスタートではハンドラの登録より先に intent が動くことがあるので、`executorWaitTimeout`（既定は 5 秒）まで登録を待ち、間に合わなければ `NATIVE_HANDLER_NOT_REGISTERED` で失敗します。`FlutterBridge.shared` はプロセスごとに別なので、App Extension で動くことがある intent は、そちらでもハンドラを登録します。`supportedModes: IntentMode.foreground` ではアプリを開いてから同じハンドラを動かします。`urlScheme` を付けた intent は URL を開くだけなので、ハンドラは要りません。Kotlin 実装の intent は Android にしか無いので、`generate_swift` は出力しません。それを指す `@AppShortcut` があると生成エラーになります。
+
 #### Kotlin実装
 
 Android固有APIが必要な場合:
