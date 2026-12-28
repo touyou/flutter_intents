@@ -1008,6 +1008,27 @@ documents as `alwaysAllowed`. `IntentAuthenticationPolicy` is iOS 16+, so no
 availability guard is generated and the intent stays at iOS 17.0. The setting is
 iOS only; the Kotlin generator ignores it.
 
+#### Search Keywords
+
+Add words people may use for the intent that its title and description do not
+contain:
+
+```dart
+@IntentSpec(
+  identifier: 'com.example.taskapp.createTask',
+  title: 'Create Task',
+  description: 'Create a new task in your task list',
+  searchKeywords: ['todo', 'reminder'],
+)
+```
+
+This emits `IntentDescription("…", searchKeywords: ["todo", "reminder"])`. The
+Shortcuts editor searches them, and Apple's coding skill for tool intents says
+Siri uses them too when it looks for a [tool](#siri-ai-tools-and-app-skills).
+The initializer is iOS 16+, so no flag is needed. `description` is required,
+because the keywords are part of it. With `--xcstrings`, each keyword becomes a
+String Catalog key, so you can translate it. The Kotlin generator ignores them.
+
 #### AppEnum Support
 
 Define enum parameters for selection-based inputs:
@@ -1551,9 +1572,84 @@ to set.
   unchanged, so it keeps working as a normal intent everywhere. It needs the
   FlutterBridge (background) mode, and it is rejected with `schema`: combining
   a primary-domain schema with `ToolIntent` makes the build drop the target's
-  App Intents metadata. Don't make search intents into tools.
+  App Intents metadata. See
+  [Siri AI: tools and app skills](#siri-ai-tools-and-app-skills).
 - An intent that takes a `video` entity (or a union with one) moves to the
   27.3 branch with it, so it never names a type newer than itself.
+
+### Siri AI: tools and app skills
+
+With the 27.3 releases, Siri AI can call intents that fit no system schema, once
+you mark them as tools with `@IntentSpec(tool: true)`. Apple calls this the
+[Siri AI Developer Preview](https://developer.apple.com/documentation/appintents/siri-ai-developer-preview):
+
+- **Where it works**: iOS, iPadOS, macOS and visionOS 27.3 or later, on a device
+  with Apple Intelligence, for builds signed with a development profile and for
+  internal TestFlight testers. External TestFlight and App Store installs ignore
+  it, so you can ship the same code there.
+- **App Shortcuts**: adding any tool makes your App Shortcuts unavailable to
+  Siri. Make sure your tools cover what those shortcuts did. Keep the shortcuts,
+  because Spotlight and the Action button still use them.
+
+#### Writing a good tool
+
+Siri chooses a tool and fills it in from its text, so write for someone who does
+not know your app:
+
+- Give the intent and every `@IntentParam` a `title` and a `description`. Say
+  what format, range or unit a value has.
+- Prefer actions a person can ask for in one sentence. Leave out steps that only
+  make sense inside a shortcut, and actions people should start themselves, such
+  as paying.
+- Don't add a tool just to look up your entities. Siri finds them itself through
+  Spotlight (`indexed: true`) or `enumerable: true`.
+
+#### App skills
+
+An app skill is a Markdown file that tells Siri how your tools fit together for
+a request that takes several steps: which tool to prefer, what to ask first, what
+to avoid. It is guidance, not a script. Skills are part of the Xcode project, so
+the codegen has nothing to generate:
+
+1. Open `ios/Runner.xcworkspace` in Xcode 27.3 or later.
+2. Choose **File > New > File from Template**, then **Skills Bundle** in the
+   Resource section. Keep the name `Skills` and select the **Runner** target.
+   Xcode adds the bundle to Copy Bundle Resources.
+3. Add one folder per skill, with a single `SKILL.md` in it:
+
+```
+ios/Skills.skillsbundle/
+└── Skills/
+    └── plan-day/
+        └── SKILL.md
+```
+
+```markdown
+---
+name: plan-day
+description: Plans the day by picking open tasks and giving each one a due time.
+---
+Look at the open tasks first. Ask which ones matter today before you change
+anything. Then set a due time for each task the person picked, one at a time,
+and finish by reading the plan back.
+```
+
+- `name` matches the folder: 1–64 lowercase letters, digits and single hyphens,
+  not at either end.
+- `description` is one line of up to 1,024 characters. Siri reads only this to
+  decide whether the skill applies.
+- The body is up to 10,000 characters. Refer to a tool by what it does ("the
+  create task tool"), not by its Swift name, and don't repeat titles and
+  descriptions Siri already has.
+- No other frontmatter fields and no other files. A target has one
+  `.skillsbundle`, and skill names are unique across the app, its extensions and
+  its embedded frameworks.
+
+Xcode validates the bundle when you build. If it has an error, or is missing from
+Copy Bundle Resources, the app ships **no** skills, so check the build log and
+that `Skills.skillsbundle` is in the built `Runner.app`. Skills run on a device
+only, not in the Simulator. Details:
+[Orchestrating complex actions with app skills](https://developer.apple.com/documentation/appintents/orchestrating-complex-actions-with-app-skills).
 
 ### App Schema (#49) — using the catalog
 

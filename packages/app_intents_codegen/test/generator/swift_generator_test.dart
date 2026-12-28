@@ -56,6 +56,32 @@ void main() {
         );
       });
 
+      test('adds searchKeywords to the description', () {
+        final intentInfo = IntentInfo(
+          className: 'GreetIntent',
+          identifier: 'com.example.greet',
+          title: 'Greet User',
+          description: 'Greets the user',
+          searchKeywords: ['hello', 'say "hi"'],
+          implementation: IntentImplementationType.dart,
+          parameters: [],
+        );
+
+        final result = generator.generateIntent(intentInfo);
+
+        expect(
+          result,
+          contains(
+            '        IntentDescription(\n'
+            '            "Greets the user",\n'
+            r'            searchKeywords: ["hello", "say \"hi\""]'
+            '\n'
+            '        )\n',
+          ),
+        );
+        expect(result, isNot(contains('#if')));
+      });
+
       test('escapes newlines in IntentDescription string literal', () {
         final intentInfo = IntentInfo(
           className: 'CreatePostIntent',

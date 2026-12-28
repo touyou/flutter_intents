@@ -389,6 +389,9 @@ void main(List<String> args) {
     className: 'LookUpTaskIntent',
     identifier: 'com.example.app.lookUpTask',
     title: 'Look Up Task',
+    description: 'Finds a task by its title',
+    // iOS 16 API, so it must compile in the stable branch too.
+    searchKeywords: ['todo', 'reminder'],
     implementation: IntentImplementationType.dart,
     tool: true,
     parameters: [

@@ -6,6 +6,10 @@ Past entries are a record: the current rules live in `CLAUDE.md` (agent guide),
 "Completed", newest first.
 
 ## Completed
+- **Siri AI, part 1: search keywords and app skills (#200, 2026-12-28)**
+  - `@IntentSpec(searchKeywords:)` → `IntentDescription(_:searchKeywords:)`. iOS 16+, so it is emitted in the stable form.
+  - App skills are documented in `docs/usage.md` ("App skills"), with no CLI. Xcode 27.3 has a Skills Bundle template that adds the bundle to Copy Bundle Resources, and it validates the frontmatter at build time, so a validator here would only repeat Xcode's rules and go stale when Apple changes them.
+  - Checked against Apple's 27.3 release documentation: the tool, generable-entity and property-metadata APIs carry no beta label and may ship in App Store builds, where the system ignores them. Adding any tool hides the app's App Shortcuts from Siri.
 - **Headless test harness (#203, 2026-11-07)**
   - `package:app_intents/testing.dart` → `AppIntentsHarness`: installs a fresh `MethodChannelAppIntents` subclass as the platform, and delivers every call by **encoding it with `StandardMethodCodec` and pushing it onto `ServicesBinding.instance.channelBuffers`** (`app_intents` channel) — the entry the engine uses for a native message. So codec failures (a `DateTime` in a result → code `error`) and `AppIntentError` codes behave as on a device; the harness never calls a handler directly. Outgoing calls (progress, `requestValue`, cache, donations) are overridden in the subclass and answered in memory, so `flutter_test` is **not** a dependency of the plugin.
   - Register handlers **after** constructing the harness (each `MethodChannelAppIntents` takes the channel over in its constructor); `dispose()` restores the previous instance and re-attaches it with `attachMethodCallHandler()`.

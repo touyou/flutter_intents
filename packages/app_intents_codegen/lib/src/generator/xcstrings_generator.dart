@@ -27,6 +27,7 @@ class XcstringsGenerator {
       if (intent.description != null) {
         strings.add(intent.description!);
       }
+      strings.addAll(intent.searchKeywords);
       if (intent.resultDialogTemplate != null) {
         strings.add(intent.resultDialogTemplate!);
       }
