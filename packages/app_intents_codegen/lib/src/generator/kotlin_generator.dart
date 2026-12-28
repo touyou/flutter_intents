@@ -448,8 +448,11 @@ class KotlinGenerator {
     buffer.write(')');
   }
 
-  /// Returns a human-readable description for an entity property based on its role.
+  /// The property's own description, or one derived from its role.
   String _propertyDescription(EntityPropertyInfo prop) {
+    if (prop.propertyDescription case final description?) {
+      return description.replaceAll('\n', ' ');
+    }
     switch (prop.role) {
       case EntityPropertyRole.id:
         return 'The unique identifier.';

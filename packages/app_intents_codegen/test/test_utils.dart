@@ -232,8 +232,13 @@ Future<LibraryElement> resolveSource(String source) async {
 
         class EntityProperty {
           final String? title;
+          final String? description;
           final String? indexingKey;
-          const EntityProperty({this.title, this.indexingKey});
+          const EntityProperty({
+            this.title,
+            this.description,
+            this.indexingKey,
+          });
         }
 
         class EntityStableId {

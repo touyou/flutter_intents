@@ -141,6 +141,11 @@ class EntityInfo {
   EntityPropertyInfo? exportField(EntityExportRoleKind role) =>
       properties.where((p) => p.exportRole == role).firstOrNull;
 
+  /// Whether any exposed property carries a description (27.3 SDK).
+  bool get hasPropertyDescriptions => properties.any(
+    (p) => p.exposeAsProperty && p.propertyDescription != null,
+  );
+
   /// Whether any exposed property uses semantic `indexingKey` (iOS 18.4+).
   bool get hasIndexingKeys =>
       properties.any((p) => p.exposeAsProperty && p.indexingKey != null);
@@ -239,6 +244,10 @@ class EntityPropertyInfo {
   /// The `@Property(title:)` value, when [exposeAsProperty] is true.
   final String? propertyTitle;
 
+  /// Experimental (27.3 SDK): the `@Property(description:)` value, when
+  /// [exposeAsProperty] is true.
+  final String? propertyDescription;
+
   /// The `CSSearchableItemAttributeSet` key path name (without leading `\.`) for
   /// `@Property(indexingKey:)` semantic indexing (iOS 18.4+).
   final String? indexingKey;
@@ -258,6 +267,7 @@ class EntityPropertyInfo {
     required this.role,
     this.exposeAsProperty = false,
     this.propertyTitle,
+    this.propertyDescription,
     this.indexingKey,
     this.exportRole,
     this.isStableId = false,
@@ -272,6 +282,7 @@ class EntityPropertyInfo {
         role == other.role &&
         exposeAsProperty == other.exposeAsProperty &&
         propertyTitle == other.propertyTitle &&
+        propertyDescription == other.propertyDescription &&
         indexingKey == other.indexingKey &&
         exportRole == other.exportRole &&
         isStableId == other.isStableId;
@@ -284,6 +295,7 @@ class EntityPropertyInfo {
     role,
     exposeAsProperty,
     propertyTitle,
+    propertyDescription,
     indexingKey,
     exportRole,
     isStableId,
@@ -293,6 +305,7 @@ class EntityPropertyInfo {
   String toString() =>
       'EntityPropertyInfo(fieldName: $fieldName, dartType: $dartType, role: $role, '
       'exposeAsProperty: $exposeAsProperty, propertyTitle: $propertyTitle, '
+      'propertyDescription: $propertyDescription, '
       'indexingKey: $indexingKey, exportRole: $exportRole, '
       'isStableId: $isStableId)';
 }

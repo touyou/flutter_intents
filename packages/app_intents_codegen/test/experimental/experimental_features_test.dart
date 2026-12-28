@@ -16,6 +16,10 @@ void main() {
         ExperimentalFeature.fromFlag('rich-types'),
         ExperimentalFeature.richTypes,
       );
+      expect(
+        ExperimentalFeature.fromFlag('property-description'),
+        ExperimentalFeature.propertyDescription,
+      );
       expect(ExperimentalFeature.fromFlag('nope'), isNull);
     });
 

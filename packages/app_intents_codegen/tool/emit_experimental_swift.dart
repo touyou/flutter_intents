@@ -404,6 +404,85 @@ void main(List<String> args) {
     ],
   );
 
+  // 27.3 SDK: property descriptions move the entity to iOS 27.3, and the
+  // intent that takes it and that intent's App Shortcut follow.
+  const placeEntity = EntityInfo(
+    className: 'PlaceEntity',
+    identifier: 'com.example.app.PlaceEntity',
+    title: 'Place',
+    pluralTitle: 'Places',
+    enumerable: true,
+    indexed: true,
+    properties: [
+      EntityPropertyInfo(
+        fieldName: 'id',
+        dartType: 'String',
+        role: EntityPropertyRole.id,
+      ),
+      EntityPropertyInfo(
+        fieldName: 'name',
+        dartType: 'String',
+        role: EntityPropertyRole.title,
+        exposeAsProperty: true,
+        propertyTitle: 'Name',
+        propertyDescription: 'What the person calls the place',
+      ),
+      EntityPropertyInfo(
+        fieldName: 'rating',
+        dartType: 'int',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Rating',
+        propertyDescription: 'Stars from 1 to 5',
+      ),
+    ],
+  );
+  // Description and indexingKey together use a different initializer.
+  const guideEntity = EntityInfo(
+    className: 'GuideEntity',
+    identifier: 'com.example.app.GuideEntity',
+    title: 'Guide',
+    pluralTitle: 'Guides',
+    properties: [
+      EntityPropertyInfo(
+        fieldName: 'id',
+        dartType: 'String',
+        role: EntityPropertyRole.id,
+      ),
+      EntityPropertyInfo(
+        fieldName: 'name',
+        dartType: 'String',
+        role: EntityPropertyRole.title,
+      ),
+      EntityPropertyInfo(
+        fieldName: 'text',
+        dartType: 'String?',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyDescription: 'The full text of the guide',
+        indexingKey: 'contentDescription',
+      ),
+    ],
+  );
+  const visitIntent = IntentInfo(
+    className: 'VisitPlaceIntent',
+    identifier: 'com.example.app.visitPlace',
+    title: 'Visit Place',
+    description: 'Marks a place as visited',
+    implementation: IntentImplementationType.dart,
+    tool: true,
+    parameters: [
+      IntentParamInfo(
+        fieldName: 'place',
+        dartType: 'String',
+        title: 'Place',
+        description: 'The place the person visited',
+        isOptional: false,
+        entityType: 'PlaceEntity',
+      ),
+    ],
+  );
+
   // SF Symbol, asset catalog and image-less enum cases.
   const tabEnum = EnumInfo(
     className: 'TabEnum',
@@ -429,6 +508,7 @@ void main(List<String> args) {
       playIntent,
       lookupIntent,
       watchListIntent,
+      visitIntent,
     ],
     entities: [
       productEntity,
@@ -438,6 +518,8 @@ void main(List<String> args) {
       teamEntity,
       movieEntity,
       showEntity,
+      placeEntity,
+      guideEntity,
     ],
     unions: [searchResult],
     // #149: the provider plus its registerParameterUpdater() extension.
@@ -447,6 +529,12 @@ void main(List<String> args) {
         phrases: ['Announce a task in {applicationName}'],
         shortTitle: 'Announce Task',
         systemImageName: 'megaphone',
+      ),
+      AppShortcutInfo(
+        intentClassName: 'VisitPlaceIntent',
+        phrases: [r'Visit {place} in {applicationName}'],
+        shortTitle: 'Visit Place',
+        systemImageName: 'mappin',
       ),
     ],
   );

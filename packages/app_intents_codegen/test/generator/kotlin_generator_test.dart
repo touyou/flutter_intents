@@ -665,6 +665,33 @@ void main() {
         expect(result, isNot(contains('defaultQuery')));
       });
 
+      test('uses a property description as its KDoc text', () {
+        final result = generator.generateEntity(
+          const EntityInfo(
+            className: 'TaskEntity',
+            identifier: 'com.example.task',
+            title: 'Task',
+            pluralTitle: 'Tasks',
+            properties: [
+              EntityPropertyInfo(
+                fieldName: 'id',
+                dartType: 'String',
+                role: EntityPropertyRole.id,
+              ),
+              EntityPropertyInfo(
+                fieldName: 'title',
+                dartType: 'String',
+                role: EntityPropertyRole.title,
+                exposeAsProperty: true,
+                propertyDescription: 'What has to be done',
+              ),
+            ],
+          ),
+        );
+        expect(result, contains('@param id The unique identifier.'));
+        expect(result, contains('@param title What has to be done'));
+      });
+
       test('generates KDoc @param for each data class field', () {
         final entityInfo = EntityInfo(
           className: 'TaskEntity',

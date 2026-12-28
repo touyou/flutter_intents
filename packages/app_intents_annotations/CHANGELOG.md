@@ -1,5 +1,6 @@
 ## Unreleased
 
+- `@EntityProperty(description:)`: what a property holds, for Siri AI (27.3 SDK, experimental, #200).
 - `@IntentSpec(searchKeywords:)`: extra words the Shortcuts editor (and Siri, for tools) can match the intent by (#200).
 
 ## 0.23.0

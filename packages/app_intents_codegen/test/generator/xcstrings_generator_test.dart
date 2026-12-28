@@ -101,7 +101,7 @@ void main() {
       expect(strings, contains('The title of the task'));
     });
 
-    test('collects entity title', () {
+    test('collects entity and property texts', () {
       final result = AnalyzeResult(
         intents: [],
         entities: [
@@ -110,7 +110,16 @@ void main() {
             identifier: 'com.example.Task',
             title: 'Task',
             pluralTitle: 'Tasks',
-            properties: [],
+            properties: [
+              EntityPropertyInfo(
+                fieldName: 'note',
+                dartType: 'String',
+                role: EntityPropertyRole.none,
+                exposeAsProperty: true,
+                propertyTitle: 'Note',
+                propertyDescription: 'A note about the task',
+              ),
+            ],
           ),
         ],
         enums: [],
@@ -118,7 +127,7 @@ void main() {
       );
 
       final strings = generator.collectLocalizableStrings(result);
-      expect(strings, contains('Task'));
+      expect(strings, containsAll(['Task', 'Note', 'A note about the task']));
     });
 
     test('collects enum title and case display titles', () {

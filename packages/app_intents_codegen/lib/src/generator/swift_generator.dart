@@ -1568,20 +1568,21 @@ class SwiftGenerator {
   void _generateEntityBody(StringBuffer buffer, EntityInfo info) {
     _validateIdPropertyName(info);
     final dualId = _usesDualIdentifier(info);
-    if (_usesExperimentalEntitySchema(info) || dualId) {
+    if (_dualBranches(info)) {
       // App Schema (#49) is iOS 27+: the entity, its query and extensions all
       // move to iOS 27 in the experimental branch. The #else branch keeps the
       // stable form so released-SDK builds without the flag still compile.
-      buffer.writeln('#if ${_wwdcCondition(info.schema)}');
+      buffer.writeln('#if ${_entityCondition(info)}');
       _writeEntityAndQuery(
         buffer,
         info,
-        availability: _wwdcAvailability(info.schema),
-        indexedAvailability: _wwdcAvailability(info.schema),
+        availability: _entityAvailability(info),
+        indexedAvailability: _entityAvailability(info),
         schemaMacro: _usesExperimentalEntitySchema(info)
             ? '@AppEntity(schema: .${info.schema})'
             : null,
         dualId: dualId,
+        propertyDescriptions: _usesPropertyDescriptions(info),
       );
       buffer.writeln();
       buffer.writeln('#else');
@@ -1667,8 +1668,8 @@ class SwiftGenerator {
   /// single source and no new bridge call is needed.
   void _writeIndexedEntityQueryExtension(StringBuffer buffer, EntityInfo info) {
     final dualId = _usesDualIdentifier(info);
-    buffer.writeln('#if ${_wwdcCondition(info.schema)}');
-    buffer.writeln('@available(${_wwdcAvailability(info.schema)}, *)');
+    buffer.writeln('#if ${_entityCondition(info)}');
+    buffer.writeln('@available(${_entityAvailability(info)}, *)');
     buffer.writeln('extension ${info.className}Query: IndexedEntityQuery {');
     buffer.writeln('${_indent}func reindexEntities(');
     buffer.writeln(
@@ -1712,8 +1713,8 @@ class SwiftGenerator {
   /// is already consistent across devices. Gated by `#if APP_INTENTS_WWDC26`
   /// with no `#else` (additive).
   void _writeSyncableEntityExtension(StringBuffer buffer, EntityInfo info) {
-    buffer.writeln('#if ${_wwdcCondition(info.schema)}');
-    buffer.writeln('@available(${_wwdcAvailability(info.schema)}, *)');
+    buffer.writeln('#if ${_entityCondition(info)}');
+    buffer.writeln('@available(${_entityAvailability(info)}, *)');
     buffer.writeln(
       '/// The id is already stable across devices, so no extra members are needed.',
     );
@@ -1745,8 +1746,8 @@ class SwiftGenerator {
         .firstOrNull;
     final fnName = 'register${info.className}RelevantEntitiesDonator';
 
-    buffer.writeln('#if ${_wwdcCondition(info.schema)}');
-    buffer.writeln('@available(${_wwdcAvailability(info.schema)}, *)');
+    buffer.writeln('#if ${_entityCondition(info)}');
+    buffer.writeln('@available(${_entityAvailability(info)}, *)');
     buffer.writeln(
       '/// Registers the RelevantEntities donator for ${info.className}.',
     );
@@ -1812,7 +1813,7 @@ class SwiftGenerator {
     buffer.writeln('$_indent}');
     buffer.writeln('}');
     buffer.writeln();
-    buffer.writeln('@available(${_wwdcAvailability(info.schema)}, *)');
+    buffer.writeln('@available(${_entityAvailability(info)}, *)');
     buffer.writeln('extension ${info.className} {');
     buffer.writeln(
       '$_indent/// Maps an opaque context token from Dart to an AppEntityContext.',
@@ -1938,7 +1939,7 @@ class SwiftGenerator {
     final kind = info.exportAs!;
     final systemType = _exportSystemType(kind);
 
-    buffer.writeln('#if ${_wwdcCondition(info.schema)}');
+    buffer.writeln('#if ${_entityCondition(info)}');
     buffer.writeln('import CoreTransferable');
     if (kind == EntityExportKind.place) {
       // PlaceDescriptor lives in GeoToolbox (the AppIntents type of the same
@@ -1948,7 +1949,7 @@ class SwiftGenerator {
       buffer.writeln('import GeoToolbox');
     }
     buffer.writeln();
-    buffer.writeln('@available(${_wwdcAvailability(info.schema)}, *)');
+    buffer.writeln('@available(${_entityAvailability(info)}, *)');
     buffer.writeln('extension ${info.className}: Transferable {');
     buffer.writeln(
       '${_indent}static var transferRepresentation: some TransferRepresentation {',
@@ -2278,14 +2279,14 @@ class SwiftGenerator {
   /// to follow it into both branches or it would reference a type newer than
   /// itself.
   void _writeValueQueryStruct(StringBuffer buffer, EntityInfo info) {
-    // A dual identifier (#132) changes the entity type the same way a schema
-    // does, so the query has to follow it into both branches.
-    if (_usesExperimentalEntitySchema(info) || _usesDualIdentifier(info)) {
-      buffer.writeln('#if ${_wwdcCondition(info.schema)}');
+    // A dual identifier (#132) or a property description changes the entity type
+    // the same way a schema does, so the query follows it into both branches.
+    if (_dualBranches(info)) {
+      buffer.writeln('#if ${_entityCondition(info)}');
       _writeValueQueryStructBody(
         buffer,
         info,
-        availability: _wwdcAvailability(info.schema),
+        availability: _entityAvailability(info),
         dualId: _usesDualIdentifier(info),
       );
       buffer.writeln();
@@ -2348,8 +2349,8 @@ class SwiftGenerator {
 
   /// Writes the experimental `OwnershipProvidingEntity` conformance extension.
   void _writeOwnershipExtension(StringBuffer buffer, EntityInfo info) {
-    buffer.writeln('#if ${_wwdcCondition(info.schema)}');
-    buffer.writeln('@available(${_wwdcAvailability(info.schema)}, *)');
+    buffer.writeln('#if ${_entityCondition(info)}');
+    buffer.writeln('@available(${_entityAvailability(info)}, *)');
     buffer.writeln('extension ${info.className}: OwnershipProvidingEntity {');
     buffer.writeln(
       '${_indent}var ownership: EntityOwnership { ${_ownershipToSwift(info.ownership!)} }',
@@ -2409,31 +2410,70 @@ class SwiftGenerator {
   String _wwdcCondition(String? schema) =>
       _needsSdk273(schema) ? _sdk273SchemaCondition : 'APP_INTENTS_WWDC26';
 
+  /// Whether [info] emits `@Property(description:)`, whose initializer is iOS
+  /// 27.3. A stored property cannot be newer than its struct, so this moves the
+  /// whole entity. See ADR 0012.
+  bool _usesPropertyDescriptions(EntityInfo info) =>
+      experimental.isEnabled(ExperimentalFeature.propertyDescription) &&
+      info.hasPropertyDescriptions;
+
+  /// Whether [info] has a WWDC26 form that differs from the stable one.
+  bool _dualBranches(EntityInfo info) =>
+      _usesExperimentalEntitySchema(info) ||
+      _usesDualIdentifier(info) ||
+      _usesPropertyDescriptions(info);
+
+  /// The `#if` condition of [info]'s WWDC26 branch, and of every additive
+  /// block that names [info].
+  String _entityCondition(EntityInfo info) =>
+      _entitySdk273Condition(info) ?? 'APP_INTENTS_WWDC26';
+
+  /// The availability that goes with [_entityCondition].
+  String _entityAvailability(EntityInfo info) =>
+      _entitySdk273Condition(info) != null ? 'iOS 27.3' : 'iOS 27.0';
+
+  /// The condition [info] needs when it only exists from the 27.3 SDK on.
+  String? _entitySdk273Condition(EntityInfo info) {
+    if (_needsSdk273(info.schema)) return _sdk273SchemaCondition;
+    return _usesPropertyDescriptions(info) ? _sdk273FeatureCondition : null;
+  }
+
+  /// The condition for something naming several declarations: the video one
+  /// wins because it excludes more platforms.
+  String? _strictestSdk273Condition(Iterable<String?> conditions) =>
+      conditions.contains(_sdk273SchemaCondition)
+      ? _sdk273SchemaCondition
+      : conditions.nonNulls.firstOrNull;
+
+  /// The WWDC26 condition for a 27.3-SDK feature on every platform.
+  static const _sdk273FeatureCondition =
+      'APP_INTENTS_WWDC26 && $sdk273Condition';
+
   /// The WWDC26 condition for a 27.3-SDK schema. The `video` domain is
   /// unavailable on macOS and watchOS, so those slices keep the stable form.
   static const _sdk273SchemaCondition =
       'APP_INTENTS_WWDC26 && $sdk273Condition && !os(macOS) && !os(watchOS)';
 
-  /// [_wwdcCondition] for a union, which names every case's entity.
+  /// [_entityCondition] for a union, which names every case's entity.
   String _unionCondition(UnionInfo union, List<EntityInfo> entities) =>
-      _unionNeedsSdk273(union, entities)
-      ? _sdk273SchemaCondition
-      : 'APP_INTENTS_WWDC26';
+      _unionSdk273Condition(union, entities) ?? 'APP_INTENTS_WWDC26';
 
-  bool _unionNeedsSdk273(UnionInfo union, List<EntityInfo> entities) {
+  String? _unionSdk273Condition(UnionInfo union, List<EntityInfo> entities) {
     final byClass = {for (final e in entities) e.className: e};
-    return union.cases.any((c) => _needsSdk273(byClass[c.entityType]?.schema));
+    return _strictestSdk273Condition([
+      for (final c in union.cases)
+        if (byClass[c.entityType] case final entity?)
+          _entitySdk273Condition(entity),
+    ]);
   }
 
-  /// The availability of the WWDC26 branch for a declaration with [schema],
-  /// or of anything in a WWDC26 block that names such a declaration: an
-  /// extension cannot be available earlier than the type it extends.
+  /// The availability of the WWDC26 branch for a declaration with [schema].
   String _wwdcAvailability(String? schema) =>
       _needsSdk273(schema) ? 'iOS 27.3' : 'iOS 27.0';
 
-  /// [_wwdcAvailability] for a union, which names every case's entity.
+  /// [_entityAvailability] for a union, which names every case's entity.
   String _unionAvailability(UnionInfo union, List<EntityInfo> entities) =>
-      _unionNeedsSdk273(union, entities) ? 'iOS 27.3' : 'iOS 27.0';
+      _unionSdk273Condition(union, entities) != null ? 'iOS 27.3' : 'iOS 27.0';
 
   /// Whether [info] should emit the `@AppEntity(schema:)` macro.
   bool _usesExperimentalEntitySchema(EntityInfo info) =>
@@ -2454,6 +2494,7 @@ class SwiftGenerator {
     required String indexedAvailability,
     String? schemaMacro,
     bool dualId = false,
+    bool propertyDescriptions = false,
   }) {
     buffer.writeln('@available($availability, *)');
     if (schemaMacro != null) {
@@ -2476,7 +2517,12 @@ class SwiftGenerator {
     );
     buffer.writeln();
 
-    _writeEntityProperties(buffer, info, dualId);
+    _writeEntityProperties(
+      buffer,
+      info,
+      dualId: dualId,
+      withDescriptions: propertyDescriptions,
+    );
 
     // The @Property wrapper has no init(wrappedValue:), so an entity that
     // exposes properties needs an explicit initializer; non-role properties get
@@ -2538,15 +2584,19 @@ class SwiftGenerator {
   /// marked with `@EntityProperty`.
   void _writeEntityProperties(
     StringBuffer buffer,
-    EntityInfo info, [
-    bool dualId = false,
-  ]) {
+    EntityInfo info, {
+    required bool dualId,
+    required bool withDescriptions,
+  }) {
     for (final prop in info.properties) {
       final swiftType = prop.role == EntityPropertyRole.id
           ? _entityIdSwiftType(dualId)
           : dartTypeToSwiftType(prop.dartType);
       if (prop.exposeAsProperty) {
-        buffer.writeln('$_indent${_propertyAttribute(prop)}');
+        buffer.writeln(
+          '$_indent'
+          '${_propertyAttribute(prop, withDescription: withDescriptions)}',
+        );
       }
       buffer.writeln('${_indent}var ${_swiftPropertyName(prop)}: $swiftType');
     }
@@ -2554,10 +2604,21 @@ class SwiftGenerator {
 
   /// Builds the `@Property(...)` attribute for an exposed property. Falls back
   /// to `@Property(title:)` (the bare `@Property` init is unavailable).
-  String _propertyAttribute(EntityPropertyInfo prop) {
+  ///
+  /// [withDescription] is only true in the 27.3 branch.
+  String _propertyAttribute(
+    EntityPropertyInfo prop, {
+    required bool withDescription,
+  }) {
     final args = <String>[];
+    final description = withDescription ? prop.propertyDescription : null;
     if (prop.propertyTitle != null) {
       args.add('title: "${prop.propertyTitle}"');
+    } else if (description != null) {
+      args.add('title: "${prop.fieldName}"');
+    }
+    if (description != null) {
+      args.add('description: "${_swiftLiteral(description)}"');
     }
     if (prop.indexingKey != null) {
       args.add('indexingKey: \\.${prop.indexingKey}');
@@ -3249,7 +3310,12 @@ class SwiftGenerator {
 
     // Generate shortcuts provider (without individual imports)
     if (shortcuts.isNotEmpty) {
-      buffer.writeln(_generateShortcutsProviderBody(shortcuts));
+      buffer.writeln(
+        _generateShortcutsProviderBody(shortcuts, {
+          for (final intent in intents)
+            intent.className: ?_intentSdk273Condition(intent, entities, enums),
+        }),
+      );
       buffer.writeln();
       buffer.writeln(_generateShortcutParameterUpdater(entities));
     }
@@ -3509,7 +3575,7 @@ class SwiftGenerator {
         .where((p) => p.role == EntityPropertyRole.image)
         .firstOrNull;
 
-    buffer.writeln('@available(${_wwdcAvailability(info.schema)}, *)');
+    buffer.writeln('@available(${_entityAvailability(info)}, *)');
     buffer.writeln('extension ${info.className} {');
     buffer.writeln(
       '$_indent'
@@ -3554,12 +3620,14 @@ class SwiftGenerator {
     List<EntityInfo> entities = const [],
     List<EnumInfo> enums = const [],
   }) {
-    final needsSdk273 = _intentNeedsSdk273(info, entities, enums);
-    if (_usesExperimentalIntent(info) || needsSdk273) {
-      buffer.writeln(
-        needsSdk273 ? '#if $_sdk273SchemaCondition' : '#if APP_INTENTS_WWDC26',
+    final sdk273 = _intentSdk273Condition(info, entities, enums);
+    if (_usesExperimentalIntent(info) || sdk273 != null) {
+      buffer.writeln('#if ${sdk273 ?? 'APP_INTENTS_WWDC26'}');
+      _generateExperimentalIntentBody(
+        buffer,
+        info,
+        needsSdk273: sdk273 != null,
       );
-      _generateExperimentalIntentBody(buffer, info, needsSdk273: needsSdk273);
       buffer.writeln();
       buffer.writeln('#else');
       _generateStableIntentBody(buffer, info);
@@ -3570,27 +3638,34 @@ class SwiftGenerator {
     }
   }
 
-  /// Whether [info]'s WWDC26 branch names a 27.3-SDK schema: its own, or that
-  /// of an entity or enum one of its parameters takes. A parameter counts
-  /// because a struct cannot be available earlier than the types it stores.
-  bool _intentNeedsSdk273(
+  /// The condition [info] needs when its WWDC26 branch names something that
+  /// only exists from the 27.3 SDK on: its own schema, or an entity or enum one
+  /// of its parameters takes. A parameter counts because a struct cannot be
+  /// available earlier than the types it stores.
+  String? _intentSdk273Condition(
     IntentInfo info,
-    List<EntityInfo> entities, [
-    List<EnumInfo> enums = const [],
-  ]) {
-    if (_needsSdk273(info.schema)) return true;
+    List<EntityInfo> entities,
+    List<EnumInfo> enums,
+  ) {
     final byClass = {for (final e in entities) e.className: e};
     final enumsByClass = {for (final e in enums) e.className: e};
-    bool entityNeeds(String? className) =>
-        className != null && _needsSdk273(byClass[className]?.schema);
-    return info.parameters.any(
-      (p) =>
-          entityNeeds(p.entityType) ||
-          (p.enumType != null &&
-              _needsSdk273(enumsByClass[p.enumType]?.schema)) ||
-          entityNeeds(p.entityCollectionType) ||
-          (p.unionInfo?.cases.any((c) => entityNeeds(c.entityType)) ?? false),
-    );
+    String? schemaCondition(String? schema) =>
+        _needsSdk273(schema) ? _sdk273SchemaCondition : null;
+    String? entityCondition(String? className) {
+      final entity = byClass[className];
+      return entity == null ? null : _entitySdk273Condition(entity);
+    }
+
+    return _strictestSdk273Condition([
+      schemaCondition(info.schema),
+      for (final p in info.parameters) ...[
+        entityCondition(p.entityType),
+        entityCondition(p.entityCollectionType),
+        schemaCondition(enumsByClass[p.enumType]?.schema),
+        for (final c in p.unionInfo?.cases ?? const <UnionCaseInfo>[])
+          entityCondition(c.entityType),
+      ],
+    ]);
   }
 
   /// Whether [info] uses any experimental WWDC26 feature (execution control or
@@ -3818,8 +3893,16 @@ class SwiftGenerator {
   }
 
   /// Generates shortcuts provider body without import statement.
-  String _generateShortcutsProviderBody(List<AppShortcutInfo> shortcuts) {
+  ///
+  /// [sdk273Intents] maps an intent class that moves to iOS 27.3 to the
+  /// condition of that branch. The provider itself stays at iOS 17, so such a
+  /// shortcut goes behind `if #available` there.
+  String _generateShortcutsProviderBody(
+    List<AppShortcutInfo> shortcuts, [
+    Map<String, String> sdk273Intents = const {},
+  ]) {
     final buffer = StringBuffer();
+    final indent = _indent * 2;
 
     // Availability and struct declaration
     buffer.writeln('@available(iOS 17.0, *)');
@@ -3828,32 +3911,46 @@ class SwiftGenerator {
     buffer.writeln('${_indent}static var appShortcuts: [AppShortcut] {');
 
     for (final shortcut in shortcuts) {
-      buffer.writeln('$_indent${_indent}AppShortcut(');
-      buffer.writeln(
-        '$_indent$_indent${_indent}intent: ${shortcut.intentClassName}(),',
-      );
-      buffer.writeln('$_indent$_indent${_indent}phrases: [');
-      for (var j = 0; j < shortcut.phrases.length; j++) {
-        final phraseComma = j < shortcut.phrases.length - 1 ? ',' : '';
-        final swiftPhrase = _convertPhraseToSwift(shortcut.phrases[j]);
-        buffer.writeln(
-          '$_indent$_indent$_indent$_indent"$swiftPhrase"$phraseComma',
-        );
+      final condition = sdk273Intents[shortcut.intentClassName];
+      if (condition == null) {
+        _writeAppShortcut(buffer, shortcut, indent);
+        continue;
       }
-      buffer.writeln('$_indent$_indent$_indent],');
-      buffer.writeln(
-        '$_indent$_indent${_indent}shortTitle: "${shortcut.shortTitle}",',
-      );
-      buffer.writeln(
-        '$_indent$_indent${_indent}systemImageName: "${shortcut.systemImageName}"',
-      );
-      buffer.writeln('$_indent$_indent)');
+      buffer.writeln('$indent#if $condition');
+      buffer.writeln('${indent}if #available(iOS 27.3, *) {');
+      _writeAppShortcut(buffer, shortcut, '$indent$_indent');
+      buffer.writeln('$indent}');
+      buffer.writeln('$indent#else');
+      _writeAppShortcut(buffer, shortcut, indent);
+      buffer.writeln('$indent#endif');
     }
 
     buffer.writeln('$_indent}');
     buffer.write('}');
 
     return buffer.toString();
+  }
+
+  /// Writes one `AppShortcut(...)` expression.
+  void _writeAppShortcut(
+    StringBuffer buffer,
+    AppShortcutInfo shortcut,
+    String indent,
+  ) {
+    buffer.writeln('${indent}AppShortcut(');
+    buffer.writeln('$indent${_indent}intent: ${shortcut.intentClassName}(),');
+    buffer.writeln('$indent${_indent}phrases: [');
+    for (var j = 0; j < shortcut.phrases.length; j++) {
+      final phraseComma = j < shortcut.phrases.length - 1 ? ',' : '';
+      final swiftPhrase = _convertPhraseToSwift(shortcut.phrases[j]);
+      buffer.writeln('$indent$_indent$_indent"$swiftPhrase"$phraseComma');
+    }
+    buffer.writeln('$indent$_indent],');
+    buffer.writeln('$indent${_indent}shortTitle: "${shortcut.shortTitle}",');
+    buffer.writeln(
+      '$indent${_indent}systemImageName: "${shortcut.systemImageName}"',
+    );
+    buffer.writeln('$indent)');
   }
 
   /// Generates the `AppShortcuts.registerParameterUpdater()` helper (#149).
