@@ -60,7 +60,9 @@ Siri AI は、ツールやエンティティを選ぶ手がかりに `title` と
 - 同じ条件に付いていくもの: クエリ、`IntentValueQuery`、追加の準拠（ownership / export など）、
   union、そのエンティティを受け取る Intent
 - App Shortcut は `AppShortcutsProvider` を iOS 17 のまま残し、該当するものだけを
-  `if #available(iOS 27.3, *)` で囲む（`AppShortcutsBuilder.buildLimitedAvailability`）
+  `if #available(iOS 27.3, *)` で囲む。`AppShortcutsBuilder` がこの書き方を受け付けるのは
+  iOS 17.4 からなので、囲むものがあるときだけ、同じ形の result builder
+  （`AvailabilityShortcutsBuilder`）を生成して iOS 17.0 から使えるようにする
 - 説明文は String Catalog に集める。Kotlin では `@param` の KDoc になり、フラグは要らない
 
 ## 引き換えにするもの
