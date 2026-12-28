@@ -1,5 +1,8 @@
 ## Unreleased
 
+- `@GenerableEntitySpec` classes as `@IntentParam` types (#200). Dart gets a `<class>FromMap` factory and the handler receives the class.
+  - iOS (experimental, 27.3 SDK): `@AppEntity(.generable)` behind the new `--experimental=generable`. Every intent that takes one then needs iOS 27.3. Without the flag, a plain `TransientAppEntity`.
+  - Android: an `@AppFunctionSerializable` data class with the property descriptions as KDoc.
 - iOS (experimental, 27.3 SDK): `@EntityProperty(description:)` → `@Property(title:description:)` behind the new `--experimental=property-description`. The entity, and any intent and App Shortcut that takes it, then needs iOS 27.3 (#200, ADR 0012). On Android the description becomes the KDoc text of an id / title / subtitle field.
 - iOS: an App Shortcut for an intent that takes a 27.3-only type (such as a `video` schema entity) is now emitted behind `if #available(iOS 27.3, *)`. The provider stays at iOS 17, so it did not compile before.
 - `--xcstrings` also collects `@EntityProperty` titles and descriptions.

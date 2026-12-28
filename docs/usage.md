@@ -1539,7 +1539,7 @@ can also toggle it from build settings. Existing stable output is unchanged.
 # Master switch + select features (comma-separated). Master OFF → nothing emitted.
 dart run app_intents_codegen:generate_swift \
   --experimental-wwdc26 \
-  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description
+  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable
 ```
 
 To actually compile the emitted WWDC26 form, add `APP_INTENTS_WWDC26` to your
@@ -1558,11 +1558,12 @@ enables experimental codegen but hasn't set the flag still builds.
 | `reindexing` | `IndexedEntityQuery` — the system asking your app to re-index an entity (#133) |
 | `tool` | `ToolIntent` conformance for `@IntentSpec(tool: true)` — the intent becomes a tool Siri can call (27.3 SDK, #200) |
 | `property-description` | `@Property(title:description:)` for `@EntityProperty(description:)` — moves that entity to iOS 27.3 (27.3 SDK, #200) |
+| `generable` | `@AppEntity(.generable)` for `@GenerableEntitySpec` — a value Siri fills in from the request (27.3 SDK, #200) |
 
 #### Features that need the 27.3 SDK
 
-The `video` schema domain, `ToolIntent` and property descriptions are new in the
-iOS 27.3 SDK. Their generated form is wrapped in `#if APP_INTENTS_WWDC26 && canImport(AppIntents,
+The `video` schema domain, `ToolIntent`, property descriptions and generable
+entities are new in the iOS 27.3 SDK. Their generated form is wrapped in `#if APP_INTENTS_WWDC26 && canImport(AppIntents,
 _version: 301.2)`: the second half is true from the 27.3 SDK on (27.2 ships
 AppIntents 301.1, and both use the same Swift compiler, so `compiler(>=)` can't
 tell them apart). On an older SDK the stable form compiles, with no extra flag
@@ -1577,8 +1578,11 @@ to set.
   [Siri AI: tools and app skills](#siri-ai-tools-and-app-skills).
 - `@EntityProperty(description:)` moves its entity to iOS 27.3. See
   [Describing entity properties](#describing-entity-properties).
-- An intent that takes a `video` entity or one with property descriptions (or a
-  union with one) moves to the 27.3 branch with it, so it never names a type
+- `@GenerableEntitySpec` becomes `@AppEntity(.generable)` on iOS, macOS and
+  visionOS 27.3, and a plain `TransientAppEntity` elsewhere. See
+  [Values Siri fills in](#values-siri-fills-in).
+- An intent that takes a `video` entity, one with property descriptions (or a
+  union with one) or a generable one moves to the 27.3 branch with it, so it never names a type
   newer than itself. Its App Shortcut goes behind `if #available(iOS 27.3, *)`.
 
 ### Siri AI: tools and app skills
@@ -1630,6 +1634,64 @@ older systems still need. Why it works this way:
 
 On Android, a description on an `@EntityId`, `@EntityTitle` or `@EntitySubtitle`
 field replaces the generated KDoc text, with no flag.
+
+#### Values Siri fills in
+
+A tool often needs several values from one sentence, such as "flights from
+Haneda to Sapporo on Friday". Group them in a class with `@GenerableEntitySpec`,
+and Siri fills in its fields from their descriptions:
+
+```dart
+@GenerableEntitySpec(
+  title: 'Flight Search',
+  displayTemplate: '{origin} to {destination}',
+)
+class FlightSearch {
+  @EntityProperty(title: 'Origin', description: 'IATA code of the departure airport')
+  final String origin;
+
+  @EntityProperty(title: 'Destination', description: 'IATA code of the arrival airport')
+  final String destination;
+
+  @EntityProperty(title: 'Date', description: 'The day to depart')
+  final DateTime? date;
+
+  const FlightSearch({required this.origin, required this.destination, this.date});
+}
+
+@IntentSpec(
+  identifier: 'com.example.searchFlights',
+  title: 'Search Flights',
+  description: 'Finds flights between two airports',
+  tool: true,
+)
+class SearchFlightsIntent extends IntentSpecBase {
+  @IntentParam(title: 'Search')
+  final FlightSearch search;
+
+  const SearchFlightsIntent({required this.search});
+}
+```
+
+The handler receives a `FlightSearch`. The generated `flightSearchFromMap` builds
+it through the unnamed constructor, with one named argument per property. If the
+class and the intent are in different files, give the class's file a `part`
+directive too, and import it from the intent's file.
+
+- Use it for values that exist only in the request. For something your app
+  already stores, take an `@EntitySpec` entity, so Siri looks it up instead of
+  making it up.
+- Every `@EntityProperty` needs a `description`. The type is `String`, `int`,
+  `double`, `bool`, `DateTime` or an `@EnumSpec` enum, nullable or not. Lists,
+  nested generable classes and `@EntitySpec` entities are not supported yet.
+- Siri can get a value wrong. Check it in the handler, as you would any input.
+- The intent has to use the FlutterBridge (background) mode.
+- With `--experimental=generable`, a build with `APP_INTENTS_WWDC26` set and the
+  27.3 SDK has the class and every intent that takes it on iOS 27.3 and later
+  only, for the same reason as property descriptions.
+
+On Android the class becomes an `@AppFunctionSerializable` data class with the
+descriptions as its KDoc, with no flag, so an AI agent can fill it in as well.
 
 #### App skills
 

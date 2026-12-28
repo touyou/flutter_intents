@@ -3,6 +3,7 @@ import 'package:source_gen/source_gen.dart';
 import '../experimental/experimental_features.dart';
 import '../models/entity_info.dart';
 import '../models/enum_info.dart';
+import '../models/generable_info.dart';
 import '../models/intent_info.dart';
 import '../models/union_info.dart';
 import 'placeholders.dart';
@@ -149,9 +150,7 @@ class SwiftGenerator {
   /// where the type exists. `ToolIntent` is unavailable on watchOS and tvOS,
   /// which `@available(..., *)` alone does not exclude.
   void _writeToolIntentExtension(StringBuffer buffer, IntentInfo info) {
-    buffer.writeln(
-      '#if APP_INTENTS_WWDC26 && $sdk273Condition && !os(watchOS) && !os(tvOS)',
-    );
+    buffer.writeln('#if ${_sdk273ConditionExcluding(_siriAiExclusions)}');
     buffer.writeln('@available(iOS 27.3, macOS 27.3, visionOS 27.3, *)');
     buffer.writeln('extension ${info.className}: ToolIntent {}');
     buffer.write('#endif');
@@ -295,6 +294,11 @@ class SwiftGenerator {
     // [_writeUnionSerializations]).
     if (_isUnionParam(param)) {
       return '${param.fieldName}Union';
+    }
+
+    if (param.generableInfo != null) {
+      final isNullable = param.isOptional || param.dartType.endsWith('?');
+      return '${param.fieldName}${isNullable ? '?' : ''}._dartValues';
     }
 
     // Entity types: use .id
@@ -1852,7 +1856,9 @@ class SwiftGenerator {
     // intent's own schema can raise it to 27.3.
     final needsSdk273 = _needsSdk273(info.schema);
     buffer.writeln(
-      needsSdk273 ? '#if $_sdk273SchemaCondition' : '#if APP_INTENTS_WWDC26',
+      needsSdk273
+          ? '#if ${_sdk273ConditionExcluding(_videoExclusions)}'
+          : '#if APP_INTENTS_WWDC26',
     );
     buffer.writeln(
       '@available(${needsSdk273
@@ -2406,9 +2412,43 @@ class SwiftGenerator {
       schema != null &&
       _sdk273SchemaDomains.contains(schema.split('.').first);
 
+  /// Platforms whose 27.3 SDK lacks the `video` schema domain. Those slices
+  /// keep the stable form.
+  static const _videoExclusions = {'macOS', 'watchOS'};
+
+  /// Platforms whose 27.3 SDK lacks `ToolIntent` and `GenerableEntity`.
+  static const _siriAiExclusions = {'watchOS', 'tvOS'};
+
+  /// The `#if` condition of a WWDC26 branch that needs the 27.3 SDK and does
+  /// not exist on the [excluded] platforms.
+  static String _sdk273ConditionExcluding(Set<String> excluded) => [
+    'APP_INTENTS_WWDC26',
+    sdk273Condition,
+    for (final platform in const ['macOS', 'watchOS', 'tvOS'])
+      if (excluded.contains(platform)) '!os($platform)',
+  ].join(' && ');
+
+  /// The condition for something that names several declarations, each given as
+  /// the platforms it is missing from, or null when it does not need the 27.3
+  /// SDK. Null when none of them does.
+  static Set<String>? _mergeExclusions(Iterable<Set<String>?> declarations) {
+    final needing = declarations.nonNulls.toList();
+    return needing.isEmpty ? null : {for (final e in needing) ...e};
+  }
+
+  static String _conditionFor(Set<String>? exclusions) => exclusions == null
+      ? 'APP_INTENTS_WWDC26'
+      : _sdk273ConditionExcluding(exclusions);
+
+  static String _availabilityFor(Set<String>? exclusions) =>
+      exclusions == null ? 'iOS 27.0' : 'iOS 27.3';
+
+  Set<String>? _schemaExclusions(String? schema) =>
+      _needsSdk273(schema) ? _videoExclusions : null;
+
   /// The `#if` condition of the WWDC26 branch for a declaration with [schema].
   String _wwdcCondition(String? schema) =>
-      _needsSdk273(schema) ? _sdk273SchemaCondition : 'APP_INTENTS_WWDC26';
+      _conditionFor(_schemaExclusions(schema));
 
   /// Whether [info] emits `@Property(description:)`, whose initializer is iOS
   /// 27.3. A stored property cannot be newer than its struct, so this moves the
@@ -2426,54 +2466,49 @@ class SwiftGenerator {
   /// The `#if` condition of [info]'s WWDC26 branch, and of every additive
   /// block that names [info].
   String _entityCondition(EntityInfo info) =>
-      _entitySdk273Condition(info) ?? 'APP_INTENTS_WWDC26';
+      _conditionFor(_entityExclusions(info));
 
   /// The availability that goes with [_entityCondition].
   String _entityAvailability(EntityInfo info) =>
-      _entitySdk273Condition(info) != null ? 'iOS 27.3' : 'iOS 27.0';
+      _availabilityFor(_entityExclusions(info));
 
-  /// The condition [info] needs when it only exists from the 27.3 SDK on.
-  String? _entitySdk273Condition(EntityInfo info) {
-    if (_needsSdk273(info.schema)) return _sdk273SchemaCondition;
-    return _usesPropertyDescriptions(info) ? _sdk273FeatureCondition : null;
-  }
-
-  /// The condition for something naming several declarations: the video one
-  /// wins because it excludes more platforms.
-  String? _strictestSdk273Condition(Iterable<String?> conditions) =>
-      conditions.contains(_sdk273SchemaCondition)
-      ? _sdk273SchemaCondition
-      : conditions.nonNulls.firstOrNull;
-
-  /// The WWDC26 condition for a 27.3-SDK feature on every platform.
-  static const _sdk273FeatureCondition =
-      'APP_INTENTS_WWDC26 && $sdk273Condition';
-
-  /// The WWDC26 condition for a 27.3-SDK schema. The `video` domain is
-  /// unavailable on macOS and watchOS, so those slices keep the stable form.
-  static const _sdk273SchemaCondition =
-      'APP_INTENTS_WWDC26 && $sdk273Condition && !os(macOS) && !os(watchOS)';
+  Set<String>? _entityExclusions(EntityInfo info) => _mergeExclusions([
+    _schemaExclusions(info.schema),
+    if (_usesPropertyDescriptions(info)) const {},
+  ]);
 
   /// [_entityCondition] for a union, which names every case's entity.
   String _unionCondition(UnionInfo union, List<EntityInfo> entities) =>
-      _unionSdk273Condition(union, entities) ?? 'APP_INTENTS_WWDC26';
+      _conditionFor(_unionExclusions(union, entities));
 
-  String? _unionSdk273Condition(UnionInfo union, List<EntityInfo> entities) {
+  Set<String>? _unionExclusions(UnionInfo union, List<EntityInfo> entities) {
     final byClass = {for (final e in entities) e.className: e};
-    return _strictestSdk273Condition([
+    return _mergeExclusions([
       for (final c in union.cases)
-        if (byClass[c.entityType] case final entity?)
-          _entitySdk273Condition(entity),
+        if (byClass[c.entityType] case final entity?) _entityExclusions(entity),
+    ]);
+  }
+
+  /// A generable entity needs the 27.3 SDK for its macro, or for an enum it
+  /// stores.
+  Set<String>? _generableExclusions(GenerableInfo info, List<EnumInfo> enums) {
+    final enumsByClass = {for (final e in enums) e.className: e};
+    return _mergeExclusions([
+      if (experimental.isEnabled(ExperimentalFeature.generable))
+        _siriAiExclusions,
+      for (final p in info.properties)
+        if (p.enumCases != null)
+          _schemaExclusions(enumsByClass[p.baseType]?.schema),
     ]);
   }
 
   /// The availability of the WWDC26 branch for a declaration with [schema].
   String _wwdcAvailability(String? schema) =>
-      _needsSdk273(schema) ? 'iOS 27.3' : 'iOS 27.0';
+      _availabilityFor(_schemaExclusions(schema));
 
   /// [_entityAvailability] for a union, which names every case's entity.
   String _unionAvailability(UnionInfo union, List<EntityInfo> entities) =>
-      _unionSdk273Condition(union, entities) != null ? 'iOS 27.3' : 'iOS 27.0';
+      _availabilityFor(_unionExclusions(union, entities));
 
   /// Whether [info] should emit the `@AppEntity(schema:)` macro.
   bool _usesExperimentalEntitySchema(EntityInfo info) =>
@@ -3253,6 +3288,12 @@ class SwiftGenerator {
       buffer.writeln();
     }
 
+    for (final generable in generablesOf(intents)) {
+      _generateGenerable(buffer, generable, enums);
+      buffer.writeln();
+      buffer.writeln();
+    }
+
     // Generate @UnionValue enums (before intents that reference them). Only
     // emitted when the rich-types feature is on — `@UnionValue`/`AppUnionValue`
     // is iOS 27+, so on the stable `#else` the union type doesn't exist and a
@@ -3313,7 +3354,9 @@ class SwiftGenerator {
       buffer.writeln(
         _generateShortcutsProviderBody(shortcuts, {
           for (final intent in intents)
-            intent.className: ?_intentSdk273Condition(intent, entities, enums),
+            if (_intentExclusions(intent, entities, enums)
+                case final exclusions?)
+              intent.className: _sdk273ConditionExcluding(exclusions),
         }),
       );
       buffer.writeln();
@@ -3620,9 +3663,9 @@ class SwiftGenerator {
     List<EntityInfo> entities = const [],
     List<EnumInfo> enums = const [],
   }) {
-    final sdk273 = _intentSdk273Condition(info, entities, enums);
+    final sdk273 = _intentExclusions(info, entities, enums);
     if (_usesExperimentalIntent(info) || sdk273 != null) {
-      buffer.writeln('#if ${sdk273 ?? 'APP_INTENTS_WWDC26'}');
+      buffer.writeln('#if ${_conditionFor(sdk273)}');
       _generateExperimentalIntentBody(
         buffer,
         info,
@@ -3638,34 +3681,152 @@ class SwiftGenerator {
     }
   }
 
-  /// The condition [info] needs when its WWDC26 branch names something that
-  /// only exists from the 27.3 SDK on: its own schema, or an entity or enum one
-  /// of its parameters takes. A parameter counts because a struct cannot be
+  /// The platforms [info]'s WWDC26 branch is missing from when it names
+  /// something that only exists from the 27.3 SDK on: its own schema, or a type
+  /// one of its parameters takes. A parameter counts because a struct cannot be
   /// available earlier than the types it stores.
-  String? _intentSdk273Condition(
+  Set<String>? _intentExclusions(
     IntentInfo info,
     List<EntityInfo> entities,
     List<EnumInfo> enums,
   ) {
     final byClass = {for (final e in entities) e.className: e};
     final enumsByClass = {for (final e in enums) e.className: e};
-    String? schemaCondition(String? schema) =>
-        _needsSdk273(schema) ? _sdk273SchemaCondition : null;
-    String? entityCondition(String? className) {
+    Set<String>? entityExclusions(String? className) {
       final entity = byClass[className];
-      return entity == null ? null : _entitySdk273Condition(entity);
+      return entity == null ? null : _entityExclusions(entity);
     }
 
-    return _strictestSdk273Condition([
-      schemaCondition(info.schema),
+    return _mergeExclusions([
+      _schemaExclusions(info.schema),
       for (final p in info.parameters) ...[
-        entityCondition(p.entityType),
-        entityCondition(p.entityCollectionType),
-        schemaCondition(enumsByClass[p.enumType]?.schema),
+        entityExclusions(p.entityType),
+        entityExclusions(p.entityCollectionType),
+        _schemaExclusions(enumsByClass[p.enumType]?.schema),
+        if (p.generableInfo case final generable?)
+          _generableExclusions(generable, enums),
         for (final c in p.unionInfo?.cases ?? const <UnionCaseInfo>[])
-          entityCondition(c.entityType),
+          entityExclusions(c.entityType),
       ],
     ]);
+  }
+
+  /// Writes a `@GenerableEntitySpec` class: `@AppEntity(.generable)` where the
+  /// 27.3 SDK has it, a plain `TransientAppEntity` everywhere else.
+  void _generateGenerable(
+    StringBuffer buffer,
+    GenerableInfo info,
+    List<EnumInfo> enums,
+  ) {
+    final exclusions = _generableExclusions(info, enums);
+    if (exclusions == null) {
+      _writeGenerableStruct(buffer, info, sdk273: false);
+      return;
+    }
+    buffer.writeln('#if ${_sdk273ConditionExcluding(exclusions)}');
+    _writeGenerableStruct(buffer, info, sdk273: true);
+    buffer.writeln();
+    buffer.writeln('#else');
+    _writeGenerableStruct(buffer, info, sdk273: false);
+    buffer.writeln();
+    buffer.write('#endif');
+  }
+
+  void _writeGenerableStruct(
+    StringBuffer buffer,
+    GenerableInfo info, {
+    required bool sdk273,
+  }) {
+    final generable =
+        sdk273 && experimental.isEnabled(ExperimentalFeature.generable);
+    final indent2 = _indent * 2;
+    final title = _swiftLiteral(info.title);
+
+    buffer.writeln('@available(${sdk273 ? 'iOS 27.3' : 'iOS 17.0'}, *)');
+    if (generable) buffer.writeln('@AppEntity(.generable)');
+    buffer.writeln('struct ${info.className}: TransientAppEntity {');
+    buffer.writeln(
+      '${_indent}static let typeDisplayRepresentation: '
+      'TypeDisplayRepresentation = "$title"',
+    );
+    for (final p in info.properties) {
+      final description = generable
+          ? ', description: "${_swiftLiteral(p.description)}"'
+          : '';
+      buffer.writeln();
+      buffer.writeln(
+        '$_indent@Property(title: "${_swiftLiteral(p.title)}"$description)',
+      );
+      buffer.writeln(
+        '${_indent}var ${p.fieldName}: ${dartTypeToSwiftType(p.dartType)}',
+      );
+    }
+    buffer.writeln();
+    buffer.writeln(
+      '${_indent}var displayRepresentation: DisplayRepresentation {',
+    );
+    buffer.writeln(
+      '${indent2}DisplayRepresentation(title: "${_generableDisplay(info)}")',
+    );
+    buffer.writeln('$_indent}');
+    buffer.writeln();
+    buffer.writeln('${_indent}init() {}');
+    buffer.writeln();
+    _writeGenerableDartValues(buffer, info);
+    buffer.write('}');
+  }
+
+  String _generableDisplay(GenerableInfo info) {
+    final template = info.displayTemplate;
+    if (template == null) return _swiftLiteral(info.title);
+    final byName = {for (final p in info.properties) p.fieldName: p};
+    return substitutePlaceholders(_swiftLiteral(template), (name) {
+      final property = byName[name]!;
+      return property.isNullable
+          ? '\\(${property.fieldName}.map { "\\(\$0)" } ?? "")'
+          : '\\(${property.fieldName})';
+    });
+  }
+
+  /// Writes the map the generated Dart `<class>FromMap` reads. A missing value
+  /// is left out rather than sent as nil.
+  void _writeGenerableDartValues(StringBuffer buffer, GenerableInfo info) {
+    final indent2 = _indent * 2;
+    final indent3 = _indent * 3;
+    final nullable = info.properties.where((p) => p.isNullable).toList();
+    final required = info.properties.where((p) => !p.isNullable).toList();
+
+    buffer.writeln('${_indent}var _dartValues: [String: any Sendable] {');
+    buffer.writeln(
+      nullable.isEmpty
+          ? '${indent2}return ['
+          : '${indent2}var values: [String: any Sendable] = '
+                '[${required.isEmpty ? ':]' : ''}',
+    );
+    for (final p in required) {
+      buffer.writeln(
+        '$indent3"${p.fieldName}": ${_generableWireValue(p, p.fieldName)},',
+      );
+    }
+    if (required.isNotEmpty) buffer.writeln('$indent2]');
+    for (final p in nullable) {
+      buffer.writeln('${indent2}if let ${p.fieldName} {');
+      buffer.writeln(
+        '${indent3}values["${p.fieldName}"] = '
+        '${_generableWireValue(p, p.fieldName)}',
+      );
+      buffer.writeln('$indent2}');
+    }
+    if (nullable.isNotEmpty) buffer.writeln('${indent2}return values');
+    buffer.writeln('$_indent}');
+  }
+
+  String _generableWireValue(GenerablePropertyInfo property, String ref) {
+    if (property.enumCases != null) return '$ref.rawValue';
+    if (property.baseType == 'DateTime') {
+      return 'ISO8601DateFormatter().string(from: $ref)';
+    }
+    return ref;
   }
 
   /// Whether [info] uses any experimental WWDC26 feature (execution control or

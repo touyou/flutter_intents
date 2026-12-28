@@ -1503,7 +1503,7 @@ Swift は `#if APP_INTENTS_WWDC26` で囲まれビルド設定からも切り替
 # マスタースイッチ + 機能選択（カンマ区切り）。マスター OFF なら一切出力しない。
 dart run app_intents_codegen:generate_swift \
   --experimental-wwdc26 \
-  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description
+  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable
 ```
 
 出力された WWDC26 形をコンパイルするには、Xcode のターゲットの **Active Compilation
@@ -1522,10 +1522,12 @@ Conditions**（Swift フラグ）に `APP_INTENTS_WWDC26` を追加します。�
 | `reindexing` | `IndexedEntityQuery` — システムからの再インデックス要求 (#133) |
 | `tool` | `@IntentSpec(tool: true)` による `ToolIntent` 準拠 — Siri が呼べるツールになる（27.3 SDK、#200） |
 | `property-description` | `@EntityProperty(description:)` を `@Property(title:description:)` として生成 — そのエンティティは iOS 27.3 以降になる（27.3 SDK、#200） |
+| `generable` | `@GenerableEntitySpec` を `@AppEntity(.generable)` として生成 — Siri が依頼の文から値を埋める（27.3 SDK、#200） |
 
 #### 27.3 SDK が必要な機能
 
-`video` スキーマドメイン、`ToolIntent`、プロパティの説明文は iOS 27.3 SDK で追加されました。
+`video` スキーマドメイン、`ToolIntent`、プロパティの説明文、generable エンティティは
+iOS 27.3 SDK で追加されました。
 生成コードは
 `#if APP_INTENTS_WWDC26 && canImport(AppIntents, _version: 301.2)` で囲まれます。後半は
 27.3 SDK 以降で真になります（27.2 の AppIntents は 301.1 で、Swift コンパイラは同じなので
@@ -1541,8 +1543,11 @@ Conditions**（Swift フラグ）に `APP_INTENTS_WWDC26` を追加します。�
   も見てください。
 - `@EntityProperty(description:)` を付けると、そのエンティティは iOS 27.3 以降になります。
   [エンティティのプロパティの説明文](#エンティティのプロパティの説明文)を見てください。
-- `video` のエンティティや、説明文の付いたエンティティ（またはそれらを含む union）を受け取る
-  Intent は、一緒に 27.3 の分岐へ移ります。その App Shortcut は
+- `@GenerableEntitySpec` は、iOS / macOS / visionOS 27.3 では `@AppEntity(.generable)`、
+  ほかでは普通の `TransientAppEntity` になります。
+  [Siri が値を埋める型](#siri-が値を埋める型)を見てください。
+- `video` のエンティティ、説明文の付いたエンティティ（またはそれらを含む union）、generable
+  エンティティを受け取る Intent は、一緒に 27.3 の分岐へ移ります。その App Shortcut は
   `if #available(iOS 27.3, *)` で囲まれます。
 
 ### Siri AI: ツールと app skills
@@ -1591,6 +1596,63 @@ iOS 27.3 以降で、Swift の構造体は格納プロパティが使う API よ
 
 Android では、`@EntityId` / `@EntityTitle` / `@EntitySubtitle` のフィールドに付けた説明文が、
 生成される KDoc の文に置き換わります。フラグは要りません。
+
+#### Siri が値を埋める型
+
+「金曜に羽田から札幌への便」のように、1 文からいくつもの値が要るツールがあります。
+それらを `@GenerableEntitySpec` を付けたクラスにまとめると、Siri が説明文を手がかりに
+フィールドを埋めます:
+
+```dart
+@GenerableEntitySpec(
+  title: 'Flight Search',
+  displayTemplate: '{origin} to {destination}',
+)
+class FlightSearch {
+  @EntityProperty(title: 'Origin', description: 'IATA code of the departure airport')
+  final String origin;
+
+  @EntityProperty(title: 'Destination', description: 'IATA code of the arrival airport')
+  final String destination;
+
+  @EntityProperty(title: 'Date', description: 'The day to depart')
+  final DateTime? date;
+
+  const FlightSearch({required this.origin, required this.destination, this.date});
+}
+
+@IntentSpec(
+  identifier: 'com.example.searchFlights',
+  title: 'Search Flights',
+  description: 'Finds flights between two airports',
+  tool: true,
+)
+class SearchFlightsIntent extends IntentSpecBase {
+  @IntentParam(title: 'Search')
+  final FlightSearch search;
+
+  const SearchFlightsIntent({required this.search});
+}
+```
+
+ハンドラーには `FlightSearch` が届きます。生成される `flightSearchFromMap` が、名前なし
+コンストラクターにプロパティごとの名前付き引数を渡して組み立てます。クラスと Intent を
+別のファイルに置くときは、クラスのファイルにも `part` を書き、Intent のファイルから
+import してください。
+
+- 依頼の中にしかない値に使います。アプリがすでに持っているものは `@EntitySpec` の
+  エンティティで受け取ると、Siri が値を作らずに探してくれます。
+- `@EntityProperty` にはすべて `description` が要ります。型は `String` / `int` / `double` /
+  `bool` / `DateTime` / `@EnumSpec` の enum で、null 許容にもできます。リスト、generable の
+  入れ子、`@EntitySpec` のエンティティにはまだ対応していません。
+- Siri が値を間違えることもあります。ほかの入力と同じように、ハンドラーで確かめてください。
+- Intent は FlutterBridge（バックグラウンド）モードにします。
+- `--experimental=generable` を付け、`APP_INTENTS_WWDC26` を設定して 27.3 SDK でビルド
+  すると、このクラスとそれを受け取る Intent は iOS 27.3 以降だけのものになります。理由は
+  プロパティの説明文と同じです。
+
+Android では、説明文を KDoc に持つ `@AppFunctionSerializable` の data class になり、AI
+エージェントも同じように値を埋められます。フラグは要りません。
 
 #### App skills
 

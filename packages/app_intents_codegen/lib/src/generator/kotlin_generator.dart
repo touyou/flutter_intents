@@ -1,5 +1,6 @@
 import '../models/entity_info.dart';
 import '../models/enum_info.dart';
+import '../models/generable_info.dart';
 import '../models/intent_info.dart';
 
 /// Generates Kotlin code for Android AppFunctions from analyzed Dart specifications.
@@ -166,6 +167,8 @@ class KotlinGenerator {
         .where((i) => i.implementation != IntentImplementationType.swift)
         .toList();
 
+    final generables = generablesOf(intents);
+
     // Package declaration
     buffer.writeln('package $packageName');
     buffer.writeln();
@@ -178,7 +181,7 @@ class KotlinGenerator {
       imports.add('import androidx.appfunctions.AppFunctionService');
       imports.add('import androidx.appfunctions.AppFunctionServiceEntryPoint');
     }
-    if (entities.isNotEmpty) {
+    if (entities.isNotEmpty || generables.isNotEmpty) {
       imports.add('import androidx.appfunctions.AppFunctionSerializable');
     }
     imports.add('import android.os.Handler');
@@ -215,6 +218,12 @@ class KotlinGenerator {
     // Generate entities
     for (final entity in entities) {
       _generateEntityBody(buffer, entity);
+      buffer.writeln();
+      buffer.writeln();
+    }
+
+    for (final generable in generables) {
+      _generateGenerable(buffer, generable);
       buffer.writeln();
       buffer.writeln();
     }
@@ -400,7 +409,42 @@ class KotlinGenerator {
           '"mimeType" to java.net.URLConnection.guessContentTypeFromName($f), '
           '"filename" to java.io.File($f).name)';
     }
+    if (param.generableInfo case final generable?) {
+      final entries = generable.properties
+          .map((p) => '"${p.fieldName}" to ${param.fieldName}.${p.fieldName}')
+          .join(', ');
+      return 'mapOf($entries)';
+    }
     return param.fieldName;
+  }
+
+  /// Generates the `@AppFunctionSerializable` class an agent fills in for a
+  /// `@GenerableEntitySpec` parameter.
+  void _generateGenerable(StringBuffer buffer, GenerableInfo info) {
+    buffer.writeln('/**');
+    buffer.writeln(_formatKdocLines(info.title, ''));
+    buffer.writeln(' *');
+    for (final p in info.properties) {
+      final cases = p.enumCases;
+      final description = [
+        p.description.replaceAll('\n', ' '),
+        if (cases != null) '(one of: ${cases.join(', ')})',
+      ].join(' ');
+      buffer.writeln(' * @param ${p.fieldName} $description');
+    }
+    buffer.writeln(' */');
+    buffer.writeln('@AppFunctionSerializable(isDescribedByKDoc = true)');
+    buffer.writeln('data class ${info.className}(');
+    for (final p in info.properties) {
+      // An enum travels as its case name, like the wire format Dart reads.
+      final base = p.enumCases != null
+          ? 'String'
+          : dartTypeToKotlinType(p.baseType);
+      final type = p.isNullable ? '$base? = null' : base;
+      final comma = p == info.properties.last ? '' : ',';
+      buffer.writeln('${_indent}val ${p.fieldName}: $type$comma');
+    }
+    buffer.write(')');
   }
 
   /// Generates a @AppFunctionSerializable data class body.

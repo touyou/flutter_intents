@@ -53,7 +53,11 @@ enum ExperimentalFeature {
   /// Entity property descriptions (iOS 27.3): `@Property(title:description:)`
   /// for `@EntityProperty(description:)`. Moves the entity, and whatever takes
   /// it, to iOS 27.3. See `docs/adr/0012-entity-property-description.md`.
-  propertyDescription('property-description');
+  propertyDescription('property-description'),
+
+  /// Entities Siri fills in from a request (iOS 27.3): `@AppEntity(.generable)`
+  /// for `@GenerableEntitySpec`.
+  generable('generable');
 
   const ExperimentalFeature(this.flag);
 

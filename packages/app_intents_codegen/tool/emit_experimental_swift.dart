@@ -14,6 +14,7 @@ import 'package:app_intents_codegen/src/experimental/experimental_features.dart'
 import 'package:app_intents_codegen/src/generator/swift_generator.dart';
 import 'package:app_intents_codegen/src/models/entity_info.dart';
 import 'package:app_intents_codegen/src/models/enum_info.dart';
+import 'package:app_intents_codegen/src/models/generable_info.dart';
 import 'package:app_intents_codegen/src/models/intent_info.dart';
 import 'package:app_intents_codegen/src/models/snippet_info.dart';
 import 'package:app_intents_codegen/src/models/union_info.dart';
@@ -483,6 +484,95 @@ void main(List<String> args) {
     ],
   );
 
+  // 27.3 SDK: a generable entity as a tool parameter, with every property type
+  // and both a required and an optional parameter.
+  const placeSearch = GenerableInfo(
+    className: 'PlaceSearch',
+    title: 'Place Search',
+    displayTemplate: '{text}, {minimumRating}',
+    properties: [
+      GenerablePropertyInfo(
+        fieldName: 'text',
+        dartType: 'String',
+        title: 'Text',
+        description: 'What the place is called or serves',
+      ),
+      GenerablePropertyInfo(
+        fieldName: 'openNow',
+        dartType: 'bool',
+        title: 'Open Now',
+        description: 'Whether the place has to be open now',
+      ),
+      GenerablePropertyInfo(
+        fieldName: 'tab',
+        dartType: 'TabEnum',
+        title: 'Tab',
+        description: 'Where to show the result',
+        enumCases: ['home', 'team', 'other'],
+      ),
+      GenerablePropertyInfo(
+        fieldName: 'minimumRating',
+        dartType: 'int?',
+        title: 'Minimum Rating',
+        description: 'Fewest stars to accept, 1 to 5',
+      ),
+      GenerablePropertyInfo(
+        fieldName: 'maximumDistance',
+        dartType: 'double?',
+        title: 'Maximum Distance',
+        description: 'Farthest distance to accept, in kilometers',
+      ),
+      GenerablePropertyInfo(
+        fieldName: 'date',
+        dartType: 'DateTime?',
+        title: 'Date',
+        description: 'The day of the visit',
+      ),
+    ],
+  );
+  const dayRange = GenerableInfo(
+    className: 'DayRange',
+    title: 'Day Range',
+    properties: [
+      GenerablePropertyInfo(
+        fieldName: 'from',
+        dartType: 'DateTime',
+        title: 'From',
+        description: 'The first day',
+      ),
+      GenerablePropertyInfo(
+        fieldName: 'to',
+        dartType: 'DateTime',
+        title: 'To',
+        description: 'The last day',
+      ),
+    ],
+  );
+  const searchPlacesIntent = IntentInfo(
+    className: 'SearchPlacesIntent',
+    identifier: 'com.example.app.searchPlaces',
+    title: 'Search Places',
+    description: 'Finds places that match what the person asked for',
+    implementation: IntentImplementationType.dart,
+    tool: true,
+    parameters: [
+      IntentParamInfo(
+        fieldName: 'search',
+        dartType: 'PlaceSearch',
+        title: 'Search',
+        isOptional: false,
+        generableInfo: placeSearch,
+      ),
+      IntentParamInfo(
+        fieldName: 'days',
+        dartType: 'DayRange?',
+        title: 'Days',
+        isOptional: true,
+        generableInfo: dayRange,
+      ),
+    ],
+  );
+
   // SF Symbol, asset catalog and image-less enum cases.
   const tabEnum = EnumInfo(
     className: 'TabEnum',
@@ -509,6 +599,7 @@ void main(List<String> args) {
       lookupIntent,
       watchListIntent,
       visitIntent,
+      searchPlacesIntent,
     ],
     entities: [
       productEntity,

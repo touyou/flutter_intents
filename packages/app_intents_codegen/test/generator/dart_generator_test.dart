@@ -2,6 +2,7 @@ import 'package:app_intents_codegen/src/generator/dart_generator.dart';
 import 'package:app_intents_codegen/src/models/entity_info.dart';
 import 'package:app_intents_codegen/src/models/intent_info.dart';
 import 'package:app_intents_codegen/src/models/snippet_info.dart';
+import 'package:app_intents_codegen/src/models/generable_info.dart';
 import 'package:app_intents_codegen/src/models/union_info.dart';
 import 'package:test/test.dart';
 
@@ -367,6 +368,104 @@ void main() {
         expect(result, contains("(map['photos'] as List).cast<String>()"));
         // fromQueryParameters: comma-joined.
         expect(result, contains("params['photos']!.split(',')"));
+      });
+
+      test('generates a factory and params for a generable entity', () {
+        const search = GenerableInfo(
+          className: 'FlightSearch',
+          title: 'Flight Search',
+          properties: [
+            GenerablePropertyInfo(
+              fieldName: 'origin',
+              dartType: 'String',
+              title: 'Origin',
+              description: 'IATA code',
+            ),
+            GenerablePropertyInfo(
+              fieldName: 'date',
+              dartType: 'DateTime?',
+              title: 'Date',
+              description: 'The day to depart',
+            ),
+            GenerablePropertyInfo(
+              fieldName: 'cabin',
+              dartType: 'Cabin?',
+              title: 'Cabin',
+              description: 'The cabin class',
+              enumCases: ['economy', 'business'],
+            ),
+          ],
+        );
+        const intents = [
+          IntentInfo(
+            className: 'SearchFlightsIntent',
+            identifier: 'com.example.searchFlights',
+            title: 'Search Flights',
+            implementation: IntentImplementationType.dart,
+            parameters: [
+              IntentParamInfo(
+                fieldName: 'search',
+                dartType: 'FlightSearch',
+                title: 'Search',
+                isOptional: false,
+                generableInfo: search,
+              ),
+              IntentParamInfo(
+                fieldName: 'back',
+                dartType: 'FlightSearch?',
+                title: 'Back',
+                isOptional: true,
+                generableInfo: search,
+              ),
+            ],
+          ),
+        ];
+
+        final result = generator
+            .generate(intents, [], generables: [search])
+            .replaceAll(RegExp(r'\s+'), ' ');
+
+        expect(
+          result,
+          contains(
+            'FlightSearch flightSearchFromMap(Map<String, dynamic> map)',
+          ),
+        );
+        expect(result, contains("origin: map['origin'] as String"));
+        expect(
+          result,
+          contains("Cabin.values.byName(map['cabin'] as String) : null"),
+        );
+        expect(
+          result,
+          contains(
+            "flightSearchFromMap( "
+            "Map<String, dynamic>.from(map['search'] as Map), )",
+          ),
+        );
+        expect(result, contains("map['back'] != null"));
+        // A URL query cannot carry the values.
+        expect(result, isNot(contains('fromQueryParameters')));
+      });
+
+      test('generates only the factory where no intent is declared', () {
+        const search = GenerableInfo(
+          className: 'FlightSearch',
+          title: 'Flight Search',
+          properties: [
+            GenerablePropertyInfo(
+              fieldName: 'origin',
+              dartType: 'String',
+              title: 'Origin',
+              description: 'IATA code',
+            ),
+          ],
+        );
+
+        expect(
+          generator.generate([], [], generables: [search]),
+          contains('flightSearchFromMap'),
+        );
       });
 
       test('generates a union factory and union param extraction (#53)', () {

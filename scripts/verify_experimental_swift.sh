@@ -13,7 +13,8 @@
 # compile there by design, but everything outside `#if` must, which is what
 # catches a feature that graduated out of the gate too early (#51).
 #
-# Video-domain schemas and `ToolIntent` sit behind a second condition,
+# Video-domain schemas, `ToolIntent`, property descriptions and generable
+# entities sit behind a second condition,
 # `canImport(AppIntents, _version: 301.2)`, which is true from the 27.3 SDK on.
 # So with a 27.3 SDK the WWDC26 run covers them, and with 27.0–27.2 the same run
 # proves they fall back cleanly. Run it against both to check both.

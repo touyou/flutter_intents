@@ -6,6 +6,7 @@ import 'package:app_intents_codegen/src/generator/swift_generator.dart';
 import 'package:app_intents_codegen/src/generator/xcstrings_generator.dart';
 import 'package:app_intents_codegen/src/models/entity_info.dart';
 import 'package:app_intents_codegen/src/models/enum_info.dart';
+import 'package:app_intents_codegen/src/models/generable_info.dart';
 import 'package:app_intents_codegen/src/models/intent_info.dart';
 import 'package:test/test.dart';
 
@@ -17,6 +18,47 @@ void main() {
   });
 
   group('collectLocalizableStrings', () {
+    test('collects the texts of a generable entity', () {
+      final result = AnalyzeResult(
+        intents: [
+          IntentInfo(
+            className: 'SearchFlightsIntent',
+            identifier: 'com.example.searchFlights',
+            title: 'Search Flights',
+            implementation: IntentImplementationType.dart,
+            parameters: [
+              IntentParamInfo(
+                fieldName: 'search',
+                dartType: 'FlightSearch',
+                title: 'Search',
+                isOptional: false,
+                generableInfo: GenerableInfo(
+                  className: 'FlightSearch',
+                  title: 'Flight Search',
+                  displayTemplate: 'From {origin}',
+                  properties: [
+                    GenerablePropertyInfo(
+                      fieldName: 'origin',
+                      dartType: 'String',
+                      title: 'Origin',
+                      description: 'IATA code',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+        entities: [],
+        enums: [],
+        shortcuts: [],
+      );
+
+      final strings = generator.collectLocalizableStrings(result);
+      expect(strings, containsAll(['Flight Search', 'Origin', 'IATA code']));
+      expect(strings, isNot(contains('From {origin}')));
+    });
+
     test('collects intent title and description', () {
       final result = AnalyzeResult(
         intents: [

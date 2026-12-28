@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:yaml/yaml.dart';
 
 import '../cli/analyze_sources.dart';
+import '../models/intent_info.dart';
 
 /// Generates iOS String Catalog (.xcstrings) files from analyzed annotations.
 ///
@@ -59,6 +60,16 @@ class XcstringsGenerator {
         if (property.propertyDescription != null) {
           strings.add(property.propertyDescription!);
         }
+      }
+    }
+
+    // `displayTemplate` is left out: Xcode extracts it from the generated Swift
+    // under its format-string key (`%@ to %@`).
+    for (final generable in generablesOf(result.intents)) {
+      strings.add(generable.title);
+      for (final property in generable.properties) {
+        strings.add(property.title);
+        strings.add(property.description);
       }
     }
 
