@@ -421,29 +421,28 @@ void main() {
           ),
         ];
 
+        // Without whitespace, so line breaks do not matter.
         final result = generator
-            .generate(intents, [], generables: [search])
-            .replaceAll(RegExp(r'\s+'), ' ');
+            .generate(intents, [], generables: [search])!
+            .replaceAll(RegExp(r'\s+'), '');
 
         expect(
           result,
-          contains(
-            'FlightSearch flightSearchFromMap(Map<String, dynamic> map)',
-          ),
+          contains('FlightSearchflightSearchFromMap(Map<String,dynamic>map)'),
         );
-        expect(result, contains("origin: map['origin'] as String"));
+        expect(result, contains("origin:map['origin']asString"));
         expect(
           result,
-          contains("Cabin.values.byName(map['cabin'] as String) : null"),
+          contains("Cabin.values.byName(map['cabin']asString):null"),
         );
         expect(
           result,
           contains(
-            "flightSearchFromMap( "
-            "Map<String, dynamic>.from(map['search'] as Map), )",
+            "search:flightSearchFromMap("
+            "Map<String,dynamic>.from(map['search']asMap)",
           ),
         );
-        expect(result, contains("map['back'] != null"));
+        expect(result, contains("map['back']!=null?flightSearchFromMap("));
         // A URL query cannot carry the values.
         expect(result, isNot(contains('fromQueryParameters')));
       });
