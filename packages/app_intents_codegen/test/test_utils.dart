@@ -68,6 +68,7 @@ Future<LibraryElement> resolveSource(String source) async {
           final String identifier;
           final String title;
           final String? description;
+          final List<String> searchKeywords;
           final IntentImplementation implementation;
           final String? urlScheme;
           final String? urlAction;
@@ -89,6 +90,7 @@ Future<LibraryElement> resolveSource(String source) async {
             required this.identifier,
             required this.title,
             this.description,
+            this.searchKeywords = const [],
             this.implementation = IntentImplementation.dart,
             this.urlScheme,
             this.urlAction,
