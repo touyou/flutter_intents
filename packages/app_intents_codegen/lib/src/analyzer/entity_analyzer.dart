@@ -390,6 +390,9 @@ class EntityAnalyzer {
           role: role,
           exposeAsProperty: exposeAsProperty,
           propertyTitle: propAnnotation?.getField('title')?.toStringValue(),
+          propertyDescription: propAnnotation
+              ?.getField('description')
+              ?.toStringValue(),
           indexingKey: propAnnotation?.getField('indexingKey')?.toStringValue(),
           exportRole: exportRole,
           isStableId: isStableId,

@@ -1503,7 +1503,7 @@ Swift は `#if APP_INTENTS_WWDC26` で囲まれビルド設定からも切り替
 # マスタースイッチ + 機能選択（カンマ区切り）。マスター OFF なら一切出力しない。
 dart run app_intents_codegen:generate_swift \
   --experimental-wwdc26 \
-  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool
+  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description
 ```
 
 出力された WWDC26 形をコンパイルするには、Xcode のターゲットの **Active Compilation
@@ -1521,10 +1521,12 @@ Conditions**（Swift フラグ）に `APP_INTENTS_WWDC26` を追加します。�
 | `donation` | `SyncableEntity`（dual id 含む #132） + `RelevantEntities` ドネーション (#55, #133) |
 | `reindexing` | `IndexedEntityQuery` — システムからの再インデックス要求 (#133) |
 | `tool` | `@IntentSpec(tool: true)` による `ToolIntent` 準拠 — Siri が呼べるツールになる（27.3 SDK、#200） |
+| `property-description` | `@EntityProperty(description:)` を `@Property(title:description:)` として生成 — そのエンティティは iOS 27.3 以降になる（27.3 SDK、#200） |
 
 #### 27.3 SDK が必要な機能
 
-`video` スキーマドメインと `ToolIntent` は iOS 27.3 SDK で追加されました。生成コードは
+`video` スキーマドメイン、`ToolIntent`、プロパティの説明文は iOS 27.3 SDK で追加されました。
+生成コードは
 `#if APP_INTENTS_WWDC26 && canImport(AppIntents, _version: 301.2)` で囲まれます。後半は
 27.3 SDK 以降で真になります（27.2 の AppIntents は 301.1 で、Swift コンパイラは同じなので
 `compiler(>=)` では区別できません）。古い SDK では、追加の設定なしで安定形がコンパイル
@@ -1537,8 +1539,11 @@ Conditions**（Swift フラグ）に `APP_INTENTS_WWDC26` を追加します。�
   スキーマと `ToolIntent` を組み合わせると、ターゲットの App Intents メタデータが
   ビルドで落ちるためです。[Siri AI: ツールと app skills](#siri-ai-ツールと-app-skills)
   も見てください。
-- `video` のエンティティ（またはそれを含む union）を受け取る Intent は、一緒に 27.3 の
-  分岐へ移ります。
+- `@EntityProperty(description:)` を付けると、そのエンティティは iOS 27.3 以降になります。
+  [エンティティのプロパティの説明文](#エンティティのプロパティの説明文)を見てください。
+- `video` のエンティティや、説明文の付いたエンティティ（またはそれらを含む union）を受け取る
+  Intent は、一緒に 27.3 の分岐へ移ります。その App Shortcut は
+  `if #available(iOS 27.3, *)` で囲まれます。
 
 ### Siri AI: ツールと app skills
 
@@ -1564,6 +1569,28 @@ Siri は文章を手がかりにツールを選び、値を埋めます。アプ
   本人が始めるべき操作はツールにしない。
 - 自分のエンティティを探すだけのツールは作らない。Siri は Spotlight（`indexed: true`）や
   `enumerable: true` から自分で探します。
+
+#### エンティティのプロパティの説明文
+
+Siri は、プロパティのタイトルと説明文を手がかりに、アプリの中身と依頼を結び付けます。
+`@EntityProperty` を付けたフィールドはシステムに公開されるので、何が入っているかを
+`description` に書きます:
+
+```dart
+@EntityProperty(title: 'Rating', description: 'Stars from 1 to 5')
+final int rating;
+```
+
+`--experimental=property-description` を付けると
+`@Property(title: "Rating", description: "Stars from 1 to 5")` になります。この init は
+iOS 27.3 以降で、Swift の構造体は格納プロパティが使う API より古い OS には出せません。
+そのため、`APP_INTENTS_WWDC26` を設定して 27.3 SDK でビルドすると、そのエンティティと、
+それを受け取る Intent・App Shortcut は iOS 27.3 以降だけのものになります。選ぶのは
+エンティティごとです。古い OS の人にも使わせたいエンティティには、説明文を付けないで
+ください。理由は [ADR 0012](adr/0012-entity-property-description.md) にあります。
+
+Android では、`@EntityId` / `@EntityTitle` / `@EntitySubtitle` のフィールドに付けた説明文が、
+生成される KDoc の文に置き換わります。フラグは要りません。
 
 #### App skills
 

@@ -58,14 +58,25 @@ class EntityDefaultQuery {
 ///   `@Property(indexingKey: \.contentDescription)` for semantic indexing
 ///   (iOS 18.4+). The generated entity gets an explicit initializer because the
 ///   `@Property` wrapper has no `init(wrappedValue:)`.
+/// - [description]: what the property holds, for Siri AI (27.3 SDK).
 class EntityProperty {
   /// An optional human-readable title for the property.
   final String? title;
 
+  /// **Experimental (Siri AI, 27.3 SDK).** What the property holds, so Siri can
+  /// match it to a request: name the format, range or unit of the value.
+  ///
+  /// With the `property-description` experimental feature this is generated as
+  /// `@Property(title:description:)`. That initializer is iOS 27.3+, so the
+  /// entity, and every intent and App Shortcut that takes it, is then available
+  /// from iOS 27.3 only. Without the feature the description is left out and
+  /// nothing changes. See `docs/adr/0012-entity-property-description.md`.
+  final String? description;
+
   /// A `CSSearchableItemAttributeSet` key path name for semantic indexing.
   final String? indexingKey;
 
-  const EntityProperty({this.title, this.indexingKey});
+  const EntityProperty({this.title, this.description, this.indexingKey});
 }
 
 /// Marks an entity field as supplying part of a structured **export** value

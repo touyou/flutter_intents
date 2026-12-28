@@ -48,7 +48,12 @@ enum ExperimentalFeature {
   /// Siri AI tools (iOS 27.3): `ToolIntent` conformance for
   /// `@IntentSpec(tool: true)`. Gated on the SDK version, not on
   /// `APP_INTENTS_WWDC26`, because the type is absent from 27.0–27.2.
-  tool('tool');
+  tool('tool'),
+
+  /// Entity property descriptions (iOS 27.3): `@Property(title:description:)`
+  /// for `@EntityProperty(description:)`. Moves the entity, and whatever takes
+  /// it, to iOS 27.3. See `docs/adr/0012-entity-property-description.md`.
+  propertyDescription('property-description');
 
   const ExperimentalFeature(this.flag);
 

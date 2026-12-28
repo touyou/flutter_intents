@@ -52,6 +52,14 @@ class XcstringsGenerator {
 
     for (final entity in result.entities) {
       strings.add(entity.title);
+      for (final property in entity.properties) {
+        if (property.propertyTitle != null) {
+          strings.add(property.propertyTitle!);
+        }
+        if (property.propertyDescription != null) {
+          strings.add(property.propertyDescription!);
+        }
+      }
     }
 
     for (final enumInfo in result.enums) {

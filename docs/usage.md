@@ -1539,7 +1539,7 @@ can also toggle it from build settings. Existing stable output is unchanged.
 # Master switch + select features (comma-separated). Master OFF → nothing emitted.
 dart run app_intents_codegen:generate_swift \
   --experimental-wwdc26 \
-  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool
+  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description
 ```
 
 To actually compile the emitted WWDC26 form, add `APP_INTENTS_WWDC26` to your
@@ -1557,11 +1557,12 @@ enables experimental codegen but hasn't set the flag still builds.
 | `donation` | `SyncableEntity` (incl. dual id, #132) + `RelevantEntities` donation (#55, #133) |
 | `reindexing` | `IndexedEntityQuery` — the system asking your app to re-index an entity (#133) |
 | `tool` | `ToolIntent` conformance for `@IntentSpec(tool: true)` — the intent becomes a tool Siri can call (27.3 SDK, #200) |
+| `property-description` | `@Property(title:description:)` for `@EntityProperty(description:)` — moves that entity to iOS 27.3 (27.3 SDK, #200) |
 
 #### Features that need the 27.3 SDK
 
-The `video` schema domain and `ToolIntent` are new in the iOS 27.3 SDK. Their
-generated form is wrapped in `#if APP_INTENTS_WWDC26 && canImport(AppIntents,
+The `video` schema domain, `ToolIntent` and property descriptions are new in the
+iOS 27.3 SDK. Their generated form is wrapped in `#if APP_INTENTS_WWDC26 && canImport(AppIntents,
 _version: 301.2)`: the second half is true from the 27.3 SDK on (27.2 ships
 AppIntents 301.1, and both use the same Swift compiler, so `compiler(>=)` can't
 tell them apart). On an older SDK the stable form compiles, with no extra flag
@@ -1574,8 +1575,11 @@ to set.
   a primary-domain schema with `ToolIntent` makes the build drop the target's
   App Intents metadata. See
   [Siri AI: tools and app skills](#siri-ai-tools-and-app-skills).
-- An intent that takes a `video` entity (or a union with one) moves to the
-  27.3 branch with it, so it never names a type newer than itself.
+- `@EntityProperty(description:)` moves its entity to iOS 27.3. See
+  [Describing entity properties](#describing-entity-properties).
+- An intent that takes a `video` entity or one with property descriptions (or a
+  union with one) moves to the 27.3 branch with it, so it never names a type
+  newer than itself. Its App Shortcut goes behind `if #available(iOS 27.3, *)`.
 
 ### Siri AI: tools and app skills
 
@@ -1603,6 +1607,29 @@ not know your app:
   as paying.
 - Don't add a tool just to look up your entities. Siri finds them itself through
   Spotlight (`indexed: true`) or `enumerable: true`.
+
+#### Describing entity properties
+
+Siri uses property titles and descriptions to match your content to a request.
+Fields marked with `@EntityProperty` are exposed to the system; add a
+`description` to say what each one holds:
+
+```dart
+@EntityProperty(title: 'Rating', description: 'Stars from 1 to 5')
+final int rating;
+```
+
+With `--experimental=property-description` this becomes
+`@Property(title: "Rating", description: "Stars from 1 to 5")`. That initializer
+is iOS 27.3+, and a Swift struct cannot be older than what its stored properties
+use, so the trade-off is per entity: in a build with `APP_INTENTS_WWDC26` set and
+the 27.3 SDK, the entity and every intent and App Shortcut that takes it exist on
+iOS 27.3 and later only. Leave the descriptions out of an entity that people on
+older systems still need. Why it works this way:
+[ADR 0012](adr/0012-entity-property-description.md).
+
+On Android, a description on an `@EntityId`, `@EntityTitle` or `@EntitySubtitle`
+field replaces the generated KDoc text, with no flag.
 
 #### App skills
 

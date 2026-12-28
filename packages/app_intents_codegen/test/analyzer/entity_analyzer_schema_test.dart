@@ -77,8 +77,10 @@ void main() {
       expect(result!.ownership, equals(EntityOwnershipType.shared));
     });
 
-    test('parses @EntityProperty with title and indexingKey', () async {
-      final library = await resolveSource('''
+    test(
+      'parses @EntityProperty with title, description and indexingKey',
+      () async {
+        final library = await resolveSource('''
         import 'package:app_intents_annotations/app_intents_annotations.dart';
 
         @EntitySpec(
@@ -91,21 +93,28 @@ void main() {
           final String id = '';
           @EntityTitle()
           final String title = '';
-          @EntityProperty(title: 'Body', indexingKey: 'contentDescription')
+          @EntityProperty(
+            title: 'Body',
+            description: 'The text of the note',
+            indexingKey: 'contentDescription',
+          )
           final String body = '';
         }
       ''');
 
-      final result = analyzer.analyze(findClass(library, 'NoteEntity'));
-      final bodyProp = result!.properties.firstWhere(
-        (p) => p.fieldName == 'body',
-      );
+        final result = analyzer.analyze(findClass(library, 'NoteEntity'));
+        final bodyProp = result!.properties.firstWhere(
+          (p) => p.fieldName == 'body',
+        );
 
-      expect(bodyProp.exposeAsProperty, isTrue);
-      expect(bodyProp.propertyTitle, equals('Body'));
-      expect(bodyProp.indexingKey, equals('contentDescription'));
-      expect(result.hasExposedProperties, isTrue);
-      expect(result.hasIndexingKeys, isTrue);
-    });
+        expect(bodyProp.exposeAsProperty, isTrue);
+        expect(bodyProp.propertyTitle, equals('Body'));
+        expect(bodyProp.indexingKey, equals('contentDescription'));
+        expect(result.hasExposedProperties, isTrue);
+        expect(bodyProp.propertyDescription, equals('The text of the note'));
+        expect(result.hasIndexingKeys, isTrue);
+        expect(result.hasPropertyDescriptions, isTrue);
+      },
+    );
   });
 }

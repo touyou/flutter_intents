@@ -1,5 +1,8 @@
 ## Unreleased
 
+- iOS (experimental, 27.3 SDK): `@EntityProperty(description:)` → `@Property(title:description:)` behind the new `--experimental=property-description`. The entity, and any intent and App Shortcut that takes it, then needs iOS 27.3 (#200, ADR 0012). On Android the description becomes the KDoc text of an id / title / subtitle field.
+- iOS: an App Shortcut for an intent that takes a 27.3-only type (such as a `video` schema entity) is now emitted behind `if #available(iOS 27.3, *)`. The provider stays at iOS 17.0, so it did not compile before. `AppShortcutsBuilder` accepts `if #available` only from iOS 17.4, so the generated file brings its own builder for that case.
+- `--xcstrings` also collects `@EntityProperty` titles and descriptions.
 - `@IntentSpec(searchKeywords:)` is generated as `IntentDescription(_:searchKeywords:)` (iOS 16+, no flag) and collected into the String Catalog. Setting it without `description` is a generation error (#200).
 - iOS: an intent declared `implementation: IntentImplementation.swift` no longer routes to a Dart handler, which never existed. The generated `perform()` calls the handler registered with `FlutterBridge.shared.registerHandler(identifier)` and fails with `NATIVE_HANDLER_NOT_REGISTERED` when none is registered; in the foreground it no longer caches params for Dart. Kotlin-implemented intents are no longer emitted for iOS, and an `@AppShortcut` for one is a generation error. Regenerate your Swift; it needs the `AppIntentsBridge` from the same release (#227).
 
