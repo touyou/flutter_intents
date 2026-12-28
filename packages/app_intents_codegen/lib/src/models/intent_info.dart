@@ -1,3 +1,4 @@
+import 'generable_info.dart';
 import 'union_info.dart';
 import 'snippet_info.dart';
 
@@ -242,6 +243,10 @@ class IntentParamInfo {
   /// enum` (or the first case's entity type as the stable fallback).
   final UnionInfo? unionInfo;
 
+  /// The resolved `@GenerableEntitySpec` class when this parameter is typed
+  /// with one: Siri fills it in, and Dart receives its properties as a map.
+  final GenerableInfo? generableInfo;
+
   /// Opt-in to `IntentParameter.ValueState` reporting (iOS 18.2+ stable; no
   /// `#if` gating). When true and the param is optional, the generated Swift
   /// adds a sibling `<field>State: "unset" | "cleared" | "set"` to the params
@@ -263,6 +268,7 @@ class IntentParamInfo {
     this.fileType,
     this.entityCollectionType,
     this.unionInfo,
+    this.generableInfo,
     this.useValueState = false,
     this.requestValue = false,
   });
@@ -281,6 +287,7 @@ class IntentParamInfo {
         fileType == other.fileType &&
         entityCollectionType == other.entityCollectionType &&
         unionInfo == other.unionInfo &&
+        generableInfo == other.generableInfo &&
         useValueState == other.useValueState &&
         requestValue == other.requestValue;
   }
@@ -297,6 +304,7 @@ class IntentParamInfo {
     fileType,
     entityCollectionType,
     unionInfo,
+    generableInfo,
     useValueState,
     requestValue,
   );
@@ -307,6 +315,7 @@ class IntentParamInfo {
       'description: $description, isOptional: $isOptional, entityType: $entityType, '
       'enumType: $enumType, fileType: $fileType, '
       'entityCollectionType: $entityCollectionType, unionInfo: $unionInfo, '
+      'generableInfo: $generableInfo, '
       'useValueState: $useValueState, requestValue: $requestValue)';
 }
 
@@ -322,6 +331,13 @@ bool _nullableListEquals<T>(List<T>? a, List<T>? b) {
   if (a == null || b == null) return a == b;
   return _listEquals(a, b);
 }
+
+/// The distinct generable entities [intents] take, in first-use order.
+List<GenerableInfo> generablesOf(Iterable<IntentInfo> intents) => {
+  for (final intent in intents)
+    for (final param in intent.parameters)
+      if (param.generableInfo case final info?) info.className: info,
+}.values.toList();
 
 /// Every template on [info] that may read the Dart handler's returned map:
 /// the snippet's texts plus both halves of the result dialog.

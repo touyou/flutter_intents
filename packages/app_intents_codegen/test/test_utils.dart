@@ -28,6 +28,7 @@ Future<LibraryElement> resolveSource(String source) async {
         export 'src/annotations/snippet_template.dart';
         export 'src/annotations/intent_param.dart';
         export 'src/annotations/entity_spec.dart';
+        export 'src/annotations/generable_entity_spec.dart';
         export 'src/annotations/entity_params.dart';
         export 'src/annotations/entity_export.dart';
         export 'src/annotations/app_shortcut.dart';
@@ -248,6 +249,14 @@ Future<LibraryElement> resolveSource(String source) async {
         class EntityExportField {
           final EntityExportRole role;
           const EntityExportField(this.role);
+        }
+      ''',
+      'app_intents_annotations|lib/src/annotations/generable_entity_spec.dart':
+          '''
+        class GenerableEntitySpec {
+          final String title;
+          final String? displayTemplate;
+          const GenerableEntitySpec({required this.title, this.displayTemplate});
         }
       ''',
       'app_intents_annotations|lib/src/bases/intent_spec_base.dart': '''

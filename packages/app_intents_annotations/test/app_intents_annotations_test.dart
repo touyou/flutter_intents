@@ -148,6 +148,15 @@ void main() {
     });
   });
 
+  test('GenerableEntitySpec is const constructible', () {
+    const spec = GenerableEntitySpec(
+      title: 'Flight Search',
+      displayTemplate: '{origin}',
+    );
+    expect(spec.title, equals('Flight Search'));
+    expect(spec.displayTemplate, equals('{origin}'));
+  });
+
   group('UnionValueSpec / UnionCase', () {
     test('UnionValueSpec is const constructible for use as annotation', () {
       const spec = UnionValueSpec(

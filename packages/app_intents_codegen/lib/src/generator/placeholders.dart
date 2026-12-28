@@ -39,6 +39,13 @@ List<String> handlerResultKeys(Iterable<String> templates) {
   return keys;
 }
 
+/// Replaces every placeholder in [template] with what [replacement] returns for
+/// its name.
+String substitutePlaceholders(
+  String template,
+  String Function(String name) replacement,
+) => template.replaceAllMapped(_placeholder, (m) => replacement(m.group(1)!));
+
 /// Replaces every `{[name]}` placeholder in [template] with [replacement].
 ///
 /// Matches the same padded forms [placeholderNames] reports, so a template the

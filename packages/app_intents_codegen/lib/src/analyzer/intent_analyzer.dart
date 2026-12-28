@@ -3,10 +3,12 @@ import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:source_gen/source_gen.dart';
 
+import '../models/generable_info.dart';
 import '../models/intent_info.dart';
 import '../models/snippet_info.dart';
 import '../generator/placeholders.dart';
 import '../models/union_info.dart';
+import 'generable_analyzer.dart';
 import 'union_analyzer.dart';
 
 /// Type checker for IntentSpec annotation.
@@ -169,6 +171,19 @@ class IntentAnalyzer {
         '${urlScheme != null ? '"urlScheme"' : 'supportedModes: IntentMode.foreground'}, '
         'which returns from perform() before the Dart handler runs — there is '
         'no running intent left to prompt.',
+        element: element,
+      );
+    }
+
+    final generable = parameters
+        .where((p) => p.generableInfo != null)
+        .firstOrNull;
+    if (generable != null &&
+        (urlScheme != null || supportedModes == IntentModeType.foreground)) {
+      throw InvalidGenerationSourceError(
+        'Parameter "${generable.fieldName}" is a @GenerableEntitySpec class, '
+        'which needs the FlutterBridge (background) mode, but this intent uses '
+        '${urlScheme != null ? '"urlScheme"' : 'supportedModes: IntentMode.foreground'}.',
         element: element,
       );
     }
@@ -478,6 +493,7 @@ class IntentAnalyzer {
           .getField('entityCollectionType')
           ?.toStringValue();
       final unionInfo = _resolveUnion(field);
+      final generableInfo = _resolveGenerable(field);
       final useValueState =
           annotation.getField('useValueState')?.toBoolValue() ?? false;
       final requestValue =
@@ -518,6 +534,7 @@ class IntentAnalyzer {
           fileType: fileType,
           entityCollectionType: entityCollectionType,
           unionInfo: unionInfo,
+          generableInfo: generableInfo,
           useValueState: useValueState,
           requestValue: requestValue,
         ),
@@ -574,6 +591,13 @@ class IntentAnalyzer {
         element: field,
       );
     }
+  }
+
+  GenerableInfo? _resolveGenerable(FieldElement field) {
+    final typeElement = field.type.element;
+    return typeElement is ClassElement
+        ? const GenerableAnalyzer().analyze(typeElement)
+        : null;
   }
 
   /// Resolves the union (#53) when [field]'s type is a `@UnionValueSpec`

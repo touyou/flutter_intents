@@ -20,6 +20,10 @@ void main() {
         ExperimentalFeature.fromFlag('property-description'),
         ExperimentalFeature.propertyDescription,
       );
+      expect(
+        ExperimentalFeature.fromFlag('generable'),
+        ExperimentalFeature.generable,
+      );
       expect(ExperimentalFeature.fromFlag('nope'), isNull);
     });
 

@@ -6,8 +6,12 @@ Past entries are a record: the current rules live in `CLAUDE.md` (agent guide),
 "Completed", newest first.
 
 ## Completed
+- **Siri AI, part 3: generable entities (#200, 2026-12-28)**
+  - `@GenerableEntitySpec` on a plain class → `@AppEntity(.generable)` on a `TransientAppEntity` behind `generable`, with the plain `TransientAppEntity` (iOS 16+) as the `#else`. It reaches the generators through the intent parameter that takes it (`IntentParamInfo.generableInfo`, like a union), so a class no intent uses is not emitted in Swift or Kotlin.
+  - `video` is missing on macOS and watchOS, `.generable` on watchOS and tvOS, so one intent can need both. The 27.3 gate is now a set of excluded platforms merged over everything the declaration names (`_mergeExclusions`).
+  - Not supported yet: lists, nested generable classes and `@EntitySpec` properties. Apple allows the first two.
 - **Siri AI, part 2: entity property descriptions (#200, ADR 0012, 2026-12-28)**
-  - `@EntityProperty(description:)` → `@Property(title:description:)` behind `property-description`. The 27.3 gate used to be decided from the schema string alone; it is now decided per entity (`_entitySdk273Condition`), and intents, unions and App Shortcuts ask the entities they name.
+  - `@EntityProperty(description:)` → `@Property(title:description:)` behind `property-description`. The 27.3 gate used to be decided from the schema string alone; it is now decided per entity (`_entityExclusions`), and intents, unions and App Shortcuts ask the entities they name.
   - Not supported on purpose: `visibility: .internal` (an unannotated field is already invisible to the system). Left for later: `authenticationPolicy:` on properties and entities, because a branch that cannot express it must not expose the field.
 - **Siri AI, part 1: search keywords and app skills (#200, 2026-12-28)**
   - `@IntentSpec(searchKeywords:)` → `IntentDescription(_:searchKeywords:)`. iOS 16+, so it is emitted in the stable form.

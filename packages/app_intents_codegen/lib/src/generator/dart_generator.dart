@@ -2,6 +2,7 @@ import 'package:code_builder/code_builder.dart';
 import 'package:dart_style/dart_style.dart';
 
 import '../models/entity_info.dart';
+import '../models/generable_info.dart';
 import '../models/intent_info.dart';
 import '../models/union_info.dart';
 import 'placeholders.dart';
@@ -29,13 +30,17 @@ class DartGenerator {
     List<EntityInfo> entities, {
     String? baseName,
     List<UnionInfo> unions = const [],
+    List<GenerableInfo> generables = const [],
   }) {
     // Filter to only dart implementation intents
     final dartIntents = intents
         .where((i) => i.implementation == IntentImplementationType.dart)
         .toList();
 
-    if (dartIntents.isEmpty && entities.isEmpty && unions.isEmpty) {
+    if (dartIntents.isEmpty &&
+        entities.isEmpty &&
+        unions.isEmpty &&
+        generables.isEmpty) {
       return null;
     }
 
@@ -56,6 +61,9 @@ class DartGenerator {
     // Generate `<Union>FromMap` factories (#53) for any union spec in this file.
     for (final union in unions) {
       bodyElements.add(_buildUnionFactory(union));
+    }
+    for (final generable in generables) {
+      bodyElements.add(_buildGenerableFactory(generable));
     }
 
     // Generate Params classes for intents with parameters
@@ -149,6 +157,52 @@ class DartGenerator {
     );
   }
 
+  /// The Dart factory function name for [generable] (`flightSearchFromMap`).
+  static String generableFactoryName(GenerableInfo generable) =>
+      '${_lowerFirst(generable.className)}FromMap';
+
+  /// Builds a `<Class>FromMap` factory calling the unnamed constructor with one
+  /// named argument per property.
+  Method _buildGenerableFactory(GenerableInfo generable) {
+    final body = StringBuffer('return ${generable.className}(');
+    for (final prop in generable.properties) {
+      body.writeln('${prop.fieldName}: ${_generableValue(prop)},');
+    }
+    body.writeln(');');
+
+    return Method(
+      (b) => b
+        ..name = generableFactoryName(generable)
+        ..returns = refer(generable.className)
+        ..requiredParameters.add(
+          Parameter(
+            (p) => p
+              ..name = 'map'
+              ..type = refer('Map<String, dynamic>'),
+          ),
+        )
+        ..body = Code(body.toString()),
+    );
+  }
+
+  String _generableValue(GenerablePropertyInfo prop) {
+    if (prop.enumCases != null) {
+      final value =
+          "${prop.baseType}.values.byName(map['${prop.fieldName}'] as String)";
+      return prop.isNullable
+          ? "map['${prop.fieldName}'] != null ? $value : null"
+          : value;
+    }
+    return _buildFromMapExtraction(
+      IntentParamInfo(
+        fieldName: prop.fieldName,
+        dartType: prop.dartType,
+        title: prop.title,
+        isOptional: prop.isNullable,
+      ),
+    );
+  }
+
   /// Builds a type-safe Params class for the given intent.
   ///
   /// Returns `null` if the intent has no parameters.
@@ -163,7 +217,9 @@ class DartGenerator {
     final fromMapParams = StringBuffer();
     final fromQueryParams = StringBuffer();
 
-    var hasRequiredFileParam = false;
+    // An IntentFile or a generable entity has no URL query form, so a required
+    // one leaves `fromQueryParameters` nothing to build it from.
+    var hasRequiredMapParam = false;
 
     for (final param in intent.parameters) {
       final isNullable = _isNullableParam(param);
@@ -183,9 +239,9 @@ class DartGenerator {
         '      ${param.fieldName}: ${_buildFromMapExtraction(param)},',
       );
 
-      // Check for required IntentFile params
-      if (param.fileType != null && !isNullable) {
-        hasRequiredFileParam = true;
+      if ((param.fileType != null || param.generableInfo != null) &&
+          !isNullable) {
+        hasRequiredMapParam = true;
       }
 
       // fromQueryParameters extraction
@@ -194,7 +250,7 @@ class DartGenerator {
       );
     }
 
-    final fromQueryMethod = hasRequiredFileParam
+    final fromQueryMethod = hasRequiredMapParam
         ? ''
         : '''
 
@@ -282,6 +338,15 @@ $fromMapParams    );
       }
     }
 
+    if (param.generableInfo != null) {
+      final factory = generableFactoryName(param.generableInfo!);
+      final build =
+          "$factory(Map<String, dynamic>.from(map['${param.fieldName}'] as Map))";
+      return isNullable
+          ? "map['${param.fieldName}'] != null ? $build : null"
+          : build;
+    }
+
     if (baseType == 'double') {
       if (isNullable) {
         return "(map['${param.fieldName}'] as num?)?.toDouble()";
@@ -298,8 +363,8 @@ $fromMapParams    );
     final isNullable = _isNullableParam(param);
     final baseType = param.dartType.replaceAll('?', '');
 
-    // IntentFile can't be sent through URL scheme
-    if (param.fileType != null) {
+    // Neither an IntentFile nor a generable entity can go through a URL.
+    if (param.fileType != null || param.generableInfo != null) {
       return 'null';
     }
 

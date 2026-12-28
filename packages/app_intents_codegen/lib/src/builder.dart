@@ -5,10 +5,12 @@ import 'package:path/path.dart' as path;
 import 'package:source_gen/source_gen.dart';
 
 import 'analyzer/entity_analyzer.dart';
+import 'analyzer/generable_analyzer.dart';
 import 'analyzer/intent_analyzer.dart';
 import 'analyzer/union_analyzer.dart';
 import 'generator/dart_generator.dart';
 import 'models/entity_info.dart';
+import 'models/generable_info.dart';
 import 'models/intent_info.dart';
 import 'models/union_info.dart';
 
@@ -25,6 +27,7 @@ class AppIntentsGenerator extends Generator {
   final IntentAnalyzer _intentAnalyzer = const IntentAnalyzer();
   final EntityAnalyzer _entityAnalyzer = const EntityAnalyzer();
   final UnionAnalyzer _unionAnalyzer = const UnionAnalyzer();
+  final GenerableAnalyzer _generableAnalyzer = const GenerableAnalyzer();
   final DartGenerator _dartGenerator = const DartGenerator();
 
   @override
@@ -32,6 +35,7 @@ class AppIntentsGenerator extends Generator {
     final intents = <IntentInfo>[];
     final entities = <EntityInfo>[];
     final unions = <UnionInfo>[];
+    final generables = <GenerableInfo>[];
 
     for (final classElement in library.classes) {
       // Check for @IntentSpec annotation
@@ -57,9 +61,17 @@ class AppIntentsGenerator extends Generator {
           unions.add(unionInfo);
         }
       }
+
+      final generableInfo = _generableAnalyzer.analyze(classElement);
+      if (generableInfo != null) {
+        generables.add(generableInfo);
+      }
     }
 
-    if (intents.isEmpty && entities.isEmpty && unions.isEmpty) {
+    if (intents.isEmpty &&
+        entities.isEmpty &&
+        unions.isEmpty &&
+        generables.isEmpty) {
       return null;
     }
 
@@ -73,6 +85,7 @@ class AppIntentsGenerator extends Generator {
       entities,
       baseName: baseName,
       unions: unions,
+      generables: generables,
     );
   }
 
