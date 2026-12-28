@@ -25,6 +25,7 @@ void main() {
             identifier: 'com.example.createTask',
             title: 'Create Task',
             description: 'Create a new task',
+            searchKeywords: ['todo'],
             implementation: IntentImplementationType.dart,
             parameters: [],
           ),
@@ -37,6 +38,7 @@ void main() {
       final strings = generator.collectLocalizableStrings(result);
       expect(strings, contains('Create Task'));
       expect(strings, contains('Create a new task'));
+      expect(strings, contains('todo'));
     });
 
     test('collects intent resultDialogTemplate and parameterSummary', () {

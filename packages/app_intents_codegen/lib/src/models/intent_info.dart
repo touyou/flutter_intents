@@ -15,6 +15,9 @@ class IntentInfo {
   /// An optional description of the intent.
   final String? description;
 
+  /// Search keywords attached to the [description] (`searchKeywords:`).
+  final List<String> searchKeywords;
+
   /// The implementation language for the intent.
   final IntentImplementationType implementation;
 
@@ -87,6 +90,7 @@ class IntentInfo {
     required this.identifier,
     required this.title,
     this.description,
+    this.searchKeywords = const [],
     required this.implementation,
     required this.parameters,
     this.urlScheme,
@@ -114,6 +118,7 @@ class IntentInfo {
         identifier == other.identifier &&
         title == other.title &&
         description == other.description &&
+        _listEquals(searchKeywords, other.searchKeywords) &&
         implementation == other.implementation &&
         _listEquals(parameters, other.parameters) &&
         urlScheme == other.urlScheme &&
@@ -140,7 +145,7 @@ class IntentInfo {
     identifier,
     title,
     description,
-    implementation,
+    Object.hash(implementation, Object.hashAll(searchKeywords)),
     Object.hashAll(parameters),
     urlScheme,
     urlAction,
@@ -161,7 +166,8 @@ class IntentInfo {
   @override
   String toString() =>
       'IntentInfo(className: $className, identifier: $identifier, title: $title, '
-      'description: $description, implementation: $implementation, '
+      'description: $description, searchKeywords: $searchKeywords, '
+      'implementation: $implementation, '
       'parameters: $parameters, '
       'urlScheme: $urlScheme, urlAction: $urlAction, '
       'resultDialogTemplate: $resultDialogTemplate, '

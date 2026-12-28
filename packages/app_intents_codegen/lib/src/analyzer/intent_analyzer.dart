@@ -41,6 +41,12 @@ class IntentAnalyzer {
     final identifier = annotation.getField('identifier')?.toStringValue();
     final title = annotation.getField('title')?.toStringValue();
     final description = annotation.getField('description')?.toStringValue();
+    final searchKeywords = [
+      for (final keyword
+          in annotation.getField('searchKeywords')?.toListValue() ??
+              const <DartObject>[])
+        ?keyword.toStringValue(),
+    ];
     final implementationField = annotation.getField('implementation');
     final implementation = _parseImplementation(implementationField);
     final urlScheme = annotation.getField('urlScheme')?.toStringValue();
@@ -102,6 +108,14 @@ class IntentAnalyzer {
     if (title == null) {
       throw InvalidGenerationSourceError(
         '@IntentSpec requires a "title" field.',
+        element: element,
+      );
+    }
+
+    if (searchKeywords.isNotEmpty && description == null) {
+      throw InvalidGenerationSourceError(
+        '@IntentSpec(searchKeywords:) requires "description": the keywords are '
+        'part of the generated IntentDescription.',
         element: element,
       );
     }
@@ -186,6 +200,7 @@ class IntentAnalyzer {
       identifier: identifier,
       title: title,
       description: description,
+      searchKeywords: searchKeywords,
       implementation: implementation,
       parameters: parameters,
       urlScheme: urlScheme,

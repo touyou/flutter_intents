@@ -14,6 +14,15 @@ class IntentSpec {
   /// An optional description of the intent.
   final String? description;
 
+  /// Extra words people may use when they look for this intent.
+  ///
+  /// Emitted as `IntentDescription(_:searchKeywords:)` (iOS 16+), so they work
+  /// at the plugin's iOS 17 floor with no experimental flag. The Shortcuts
+  /// editor searches them. They live on the description, so [description] is
+  /// required when this is not empty. iOS only; the Kotlin generator ignores
+  /// them.
+  final List<String> searchKeywords;
+
   /// The implementation language for the intent.
   final IntentImplementation implementation;
 
@@ -175,6 +184,7 @@ class IntentSpec {
     required this.identifier,
     required this.title,
     this.description,
+    this.searchKeywords = const [],
     this.implementation = IntentImplementation.dart,
     this.urlScheme,
     this.urlAction,

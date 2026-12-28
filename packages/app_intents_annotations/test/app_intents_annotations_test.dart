@@ -49,6 +49,18 @@ void main() {
       expect(spec.authenticationPolicy, isNull);
     });
 
+    test('IntentSpec has no searchKeywords by default and carries them', () {
+      const plain = IntentSpec(identifier: 'com.example.open', title: 'Open');
+      const spec = IntentSpec(
+        identifier: 'com.example.add',
+        title: 'Add',
+        description: 'Adds a task',
+        searchKeywords: ['todo'],
+      );
+      expect(plain.searchKeywords, isEmpty);
+      expect(spec.searchKeywords, ['todo']);
+    });
+
     test('IntentSpec carries authenticationPolicy', () {
       const spec = IntentSpec(
         identifier: 'com.example.locked',

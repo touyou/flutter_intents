@@ -3739,10 +3739,20 @@ class SwiftGenerator {
       'static var description: IntentDescription =',
     );
     final escapedDesc = info.description!.replaceAll('\n', '\\n');
-    buffer.writeln(
-      '$_indent$_indent'
-      'IntentDescription("$escapedDesc")',
-    );
+    if (info.searchKeywords.isEmpty) {
+      buffer.writeln(
+        '$_indent$_indent'
+        'IntentDescription("$escapedDesc")',
+      );
+      return;
+    }
+    final keywords = info.searchKeywords
+        .map((k) => '"${_swiftLiteral(k)}"')
+        .join(', ');
+    buffer.writeln('$_indent${_indent}IntentDescription(');
+    buffer.writeln('$_indent$_indent$_indent"$escapedDesc",');
+    buffer.writeln('$_indent$_indent${_indent}searchKeywords: [$keywords]');
+    buffer.writeln('$_indent$_indent)');
   }
 
   /// Writes the `authenticationPolicy` declaration when present.

@@ -349,6 +349,51 @@ void main() {
         expect(result!.donatable, isTrue);
       });
 
+      test('searchKeywords are captured in order', () async {
+        final library = await resolveSource('''
+            import 'package:app_intents_annotations/app_intents_annotations.dart';
+
+            @IntentSpec(
+              identifier: 'com.example.add',
+              title: 'Add',
+              description: 'Adds a task',
+              searchKeywords: ['todo', 'reminder'],
+            )
+            class AddSpec extends IntentSpecBase {
+              AddSpec();
+            }
+          ''');
+        expect(
+          analyzer.analyze(findClass(library, 'AddSpec'))!.searchKeywords,
+          ['todo', 'reminder'],
+        );
+      });
+
+      test('searchKeywords without a description are rejected', () async {
+        final library = await resolveSource('''
+            import 'package:app_intents_annotations/app_intents_annotations.dart';
+
+            @IntentSpec(
+              identifier: 'com.example.add',
+              title: 'Add',
+              searchKeywords: ['todo'],
+            )
+            class AddSpec extends IntentSpecBase {
+              AddSpec();
+            }
+          ''');
+        expect(
+          () => analyzer.analyze(findClass(library, 'AddSpec')),
+          throwsA(
+            isA<Object>().having(
+              (e) => e.toString(),
+              'message',
+              contains('requires "description"'),
+            ),
+          ),
+        );
+      });
+
       test('tool: true is captured on a FlutterBridge intent', () async {
         final library = await resolveSource('''
             import 'package:app_intents_annotations/app_intents_annotations.dart';

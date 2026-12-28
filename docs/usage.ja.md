@@ -982,6 +982,26 @@ Shortcutsエディタでの表示を制御：
 そのまま適用されます。`IntentAuthenticationPolicy` は iOS 16+ の API なので availability ガードは
 生成されず、Intent は iOS 17.0 のままです。iOS 専用の設定で、Kotlin 生成器は無視します。
 
+#### 検索キーワード
+
+タイトルや説明に入っていない、使う人が思いつきそうな言葉を足せます:
+
+```dart
+@IntentSpec(
+  identifier: 'com.example.taskapp.createTask',
+  title: 'Create Task',
+  description: 'Create a new task in your task list',
+  searchKeywords: ['todo', 'reminder'],
+)
+```
+
+`IntentDescription("…", searchKeywords: ["todo", "reminder"])` が生成されます。
+ショートカットの編集画面の検索に使われ、Apple のツール用コーディングスキルによると、
+Siri が[ツール](#siri-ai-ツールと-app-skills)を探すときにも使われます。
+この init は iOS 16+ なのでフラグは不要です。キーワードは説明の一部なので
+`description` が必須です。`--xcstrings` を付けると各キーワードが String Catalog の
+キーになり、翻訳できます。Kotlin 生成器は無視します。
+
 #### AppEnum サポート
 
 選択式パラメータ用の列挙型定義：
@@ -1483,7 +1503,7 @@ Swift は `#if APP_INTENTS_WWDC26` で囲まれビルド設定からも切り替
 # マスタースイッチ + 機能選択（カンマ区切り）。マスター OFF なら一切出力しない。
 dart run app_intents_codegen:generate_swift \
   --experimental-wwdc26 \
-  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing
+  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool
 ```
 
 出力された WWDC26 形をコンパイルするには、Xcode のターゲットの **Active Compilation
@@ -1500,6 +1520,95 @@ Conditions**（Swift フラグ）に `APP_INTENTS_WWDC26` を追加します。�
 | `value-representation` | `ValueRepresentation` によるアプリ間エンティティ export / import (#54, #129) |
 | `donation` | `SyncableEntity`（dual id 含む #132） + `RelevantEntities` ドネーション (#55, #133) |
 | `reindexing` | `IndexedEntityQuery` — システムからの再インデックス要求 (#133) |
+| `tool` | `@IntentSpec(tool: true)` による `ToolIntent` 準拠 — Siri が呼べるツールになる（27.3 SDK、#200） |
+
+#### 27.3 SDK が必要な機能
+
+`video` スキーマドメインと `ToolIntent` は iOS 27.3 SDK で追加されました。生成コードは
+`#if APP_INTENTS_WWDC26 && canImport(AppIntents, _version: 301.2)` で囲まれます。後半は
+27.3 SDK 以降で真になります（27.2 の AppIntents は 301.1 で、Swift コンパイラは同じなので
+`compiler(>=)` では区別できません）。古い SDK では、追加の設定なしで安定形がコンパイル
+されます。
+
+- `@IntentSpec(tool: true)` は、iOS / macOS / visionOS 27.3 で
+  `extension <Intent>: ToolIntent {}` を足します（watchOS / tvOS は対象外）。構造体
+  そのものは変わらないので、ほかの環境では普通の Intent として動きます。FlutterBridge
+  （バックグラウンド）モードが必要です。`schema` とは併用できません。主要ドメインの
+  スキーマと `ToolIntent` を組み合わせると、ターゲットの App Intents メタデータが
+  ビルドで落ちるためです。[Siri AI: ツールと app skills](#siri-ai-ツールと-app-skills)
+  も見てください。
+- `video` のエンティティ（またはそれを含む union）を受け取る Intent は、一緒に 27.3 の
+  分岐へ移ります。
+
+### Siri AI: ツールと app skills
+
+27.3 から、システムのスキーマに当てはまらない Intent も、`@IntentSpec(tool: true)` で
+ツールにすると Siri AI が呼べます。Apple はこれを
+[Siri AI Developer Preview](https://developer.apple.com/documentation/appintents/siri-ai-developer-preview)
+と呼んでいます:
+
+- **動く場所**: Apple Intelligence に対応した端末の iOS / iPadOS / macOS / visionOS 27.3
+  以降で、開発用プロファイルで署名したビルドと、TestFlight の内部テスターだけです。
+  外部テスターと App Store では無視されるので、同じコードをそのまま出荷できます。
+- **App Shortcuts**: ツールを 1 つでも足すと、App Shortcuts は Siri から使えなくなります。
+  ショートカットでできていたことを、ツールでもできるようにしてください。Spotlight や
+  アクションボタンでは使われ続けるので、ショートカットは消さないでください。
+
+#### よいツールの書き方
+
+Siri は文章を手がかりにツールを選び、値を埋めます。アプリを知らない人に向けて書きます:
+
+- Intent とすべての `@IntentParam` に `title` と `description` を付け、値の形式・範囲・
+  単位を書く。
+- 1 文で頼める操作を選ぶ。ショートカットの途中でしか意味がない手順や、支払いのように
+  本人が始めるべき操作はツールにしない。
+- 自分のエンティティを探すだけのツールは作らない。Siri は Spotlight（`indexed: true`）や
+  `enumerable: true` から自分で探します。
+
+#### App skills
+
+app skill は、何手順もかかる依頼でツールをどう組み合わせるかを Siri に伝える Markdown
+ファイルです。どのツールを優先するか、先に何を聞くか、何を避けるかを書きます。手引きで
+あって、決まった順に実行されるスクリプトではありません。Xcode プロジェクトの一部なので、
+codegen が生成するものはありません:
+
+1. Xcode 27.3 以降で `ios/Runner.xcworkspace` を開く。
+2. **File > New > File from Template** の Resource から **Skills Bundle** を選ぶ。名前は
+   `Skills` のまま、ターゲットは **Runner** にする。Copy Bundle Resources には Xcode が
+   入れてくれます。
+3. スキルごとにフォルダを 1 つ作り、`SKILL.md` を 1 つだけ入れる:
+
+```
+ios/Skills.skillsbundle/
+└── Skills/
+    └── plan-day/
+        └── SKILL.md
+```
+
+```markdown
+---
+name: plan-day
+description: Plans the day by picking open tasks and giving each one a due time.
+---
+Look at the open tasks first. Ask which ones matter today before you change
+anything. Then set a due time for each task the person picked, one at a time,
+and finish by reading the plan back.
+```
+
+- `name` はフォルダ名と同じにする。1〜64 文字の英小文字・数字・ハイフンで、ハイフンは
+  連続させず、先頭と末尾にも置かない。
+- `description` は 1 行、1,024 文字まで。スキルを使うかどうかを、Siri はここだけを読んで
+  決めます。
+- 本文は 1 万文字まで。ツールは Swift の名前ではなく、何をするか（「タスクを作るツール」）で
+  書く。Siri がすでに持っているタイトルや説明は繰り返さない。
+- frontmatter のほかの項目や、ほかのファイルは入れない。`.skillsbundle` はターゲットに
+  1 つ、スキル名はアプリ・拡張・埋め込みフレームワーク全体で重ならないようにする。
+
+検証はビルド時に Xcode がします。エラーが 1 つでもあるか、Copy Bundle Resources に入って
+いないと、スキルは **1 本も**出荷されません。ビルドログと、できあがった `Runner.app` に
+`Skills.skillsbundle` があることを確かめてください。動くのは実機だけで、シミュレータでは
+動きません。詳細:
+[Orchestrating complex actions with app skills](https://developer.apple.com/documentation/appintents/orchestrating-complex-actions-with-app-skills)
 
 ### App Schema (#49) — カタログの利用
 

@@ -1,3 +1,7 @@
+## Unreleased
+
+- `@IntentSpec(searchKeywords:)`: extra words the Shortcuts editor (and Siri, for tools) can match the intent by (#200).
+
 ## 0.23.0
 
 - `@EnumCaseDisplay(systemImageName:)` and `@EntitySpec(displaySystemImageName:)` show a system SF Symbol (e.g. `house`) for an enum case or an entity type. `imageName` / `displayImageName` only look up the asset catalog (#239).
