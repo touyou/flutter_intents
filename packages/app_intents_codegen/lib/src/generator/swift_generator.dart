@@ -4065,10 +4065,23 @@ class SwiftGenerator {
     final buffer = StringBuffer();
     final indent = _indent * 2;
 
+    final hasGuarded = shortcuts.any(
+      (s) => sdk273Intents.containsKey(s.intentClassName),
+    );
+    if (hasGuarded) _writeAvailabilityShortcutsBuilder(buffer);
+
     // Availability and struct declaration
     buffer.writeln('@available(iOS 17.0, *)');
     buffer.writeln('struct AppShortcuts: AppShortcutsProvider {');
-    buffer.writeln('$_indent@AppShortcutsBuilder');
+    if (hasGuarded) {
+      buffer.writeln('$_indent#if ${_sdk273ConditionExcluding(const {})}');
+      buffer.writeln('$_indent@$_availabilityShortcutsBuilder');
+      buffer.writeln('$_indent#else');
+      buffer.writeln('$_indent@AppShortcutsBuilder');
+      buffer.writeln('$_indent#endif');
+    } else {
+      buffer.writeln('$_indent@AppShortcutsBuilder');
+    }
     buffer.writeln('${_indent}static var appShortcuts: [AppShortcut] {');
 
     for (final shortcut in shortcuts) {
@@ -4090,6 +4103,41 @@ class SwiftGenerator {
     buffer.write('}');
 
     return buffer.toString();
+  }
+
+  static const _availabilityShortcutsBuilder = 'AvailabilityShortcutsBuilder';
+
+  /// Writes a result builder that accepts `if #available` from iOS 17.0.
+  ///
+  /// `AppShortcutsBuilder` only does from iOS 17.4, so with it the provider
+  /// would not compile in an app that supports 17.0. The members mirror the
+  /// ones 17.4 added, because the App Intents metadata is read from the calls
+  /// the builder turns the body into.
+  void _writeAvailabilityShortcutsBuilder(StringBuffer buffer) {
+    buffer.writeln('#if ${_sdk273ConditionExcluding(const {})}');
+    buffer.writeln('''
+/// `AppShortcutsBuilder` accepts `if #available` only from iOS 17.4.
+@available(iOS 17.0, *)
+@resultBuilder
+enum $_availabilityShortcutsBuilder {
+    static func buildExpression(_ shortcut: AppShortcut) -> [AppShortcut] {
+        [shortcut]
+    }
+
+    static func buildBlock(_ shortcuts: [AppShortcut]...) -> [AppShortcut] {
+        shortcuts.flatMap { \$0 }
+    }
+
+    static func buildLimitedAvailability(_ shortcuts: [AppShortcut]) -> [AppShortcut] {
+        shortcuts
+    }
+
+    static func buildOptional(_ shortcuts: [AppShortcut]?) -> [AppShortcut] {
+        shortcuts ?? []
+    }
+}
+#endif
+''');
   }
 
   /// Writes one `AppShortcut(...)` expression.

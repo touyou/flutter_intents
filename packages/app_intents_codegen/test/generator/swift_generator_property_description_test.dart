@@ -270,6 +270,44 @@ void main() {
           '            intent: OtherIntent(),\n',
         ),
       );
+      // AppShortcutsBuilder accepts `if #available` only from iOS 17.4, and the
+      // provider is iOS 17.0.
+      expect(
+        swift,
+        contains(
+          '$_gate\n'
+          '/// `AppShortcutsBuilder` accepts `if #available` only from iOS 17.4.\n'
+          '@available(iOS 17.0, *)\n'
+          '@resultBuilder\n'
+          'enum AvailabilityShortcutsBuilder {\n',
+        ),
+      );
+      expect(
+        swift,
+        contains(
+          '    $_gate\n'
+          '    @AvailabilityShortcutsBuilder\n'
+          '    #else\n'
+          '    @AppShortcutsBuilder\n'
+          '    #endif\n'
+          '    static var appShortcuts: [AppShortcut] {\n',
+        ),
+      );
+    });
+
+    test('unguarded App Shortcuts keep the system builder alone', () {
+      final swift = _descriptions.generateAll(
+        shortcuts: const [
+          AppShortcutInfo(
+            intentClassName: 'OtherIntent',
+            phrases: ['Other'],
+            shortTitle: 'Other',
+            systemImageName: 'star',
+          ),
+        ],
+      );
+      expect(swift, contains('    @AppShortcutsBuilder\n    static var'));
+      expect(swift, isNot(contains('AvailabilityShortcutsBuilder')));
     });
   });
 }
