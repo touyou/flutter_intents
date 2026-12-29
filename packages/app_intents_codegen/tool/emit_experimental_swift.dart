@@ -48,7 +48,12 @@ void main(List<String> args) {
     // #202: an entity card, on an entity that stays at iOS 17.
     snippet: SnippetInfo(
       title: '{name}',
-      rows: [SnippetRowInfo(label: 'Detail', value: '{detail}')],
+      rows: [
+        SnippetRowInfo(label: 'Detail', value: '{detail}'),
+        SnippetRowInfo(label: 'Price', value: '{price}'),
+        SnippetRowInfo(label: 'Stock', value: '{stock}'),
+        SnippetRowInfo(label: 'Restock', value: '{restock}'),
+      ],
     ),
     properties: [
       EntityPropertyInfo(
@@ -65,6 +70,27 @@ void main(List<String> args) {
         fieldName: 'detail',
         dartType: 'String',
         role: EntityPropertyRole.subtitle,
+      ),
+      EntityPropertyInfo(
+        fieldName: 'price',
+        dartType: 'double',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Price',
+      ),
+      EntityPropertyInfo(
+        fieldName: 'stock',
+        dartType: 'int?',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Stock',
+      ),
+      EntityPropertyInfo(
+        fieldName: 'restock',
+        dartType: 'DateTime?',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Restock',
       ),
     ],
   );
