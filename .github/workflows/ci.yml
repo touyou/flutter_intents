@@ -170,7 +170,9 @@ jobs:
 
   swift-package:
     name: Swift package (AppIntentsBridge)
-    runs-on: macos-15
+    # Intel on purpose: GitHub is short of arm64 macOS runners and cancels a job
+    # that waits 15 minutes for one. Same Xcode, x86_64 simulator.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
       - name: Show Swift / Xcode versions
