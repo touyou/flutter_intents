@@ -121,6 +121,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.0'
@@ -167,45 +168,3 @@ jobs:
         run: |
           sed -n '/<service/,/<\/service>/p' android/app/src/main/AndroidManifest.xml \
             | grep -Fq 'android:enabled="@bool/app_intents_app_functions_service_enabled"'
-
-  swift-package:
-    name: Swift package (AppIntentsBridge)
-    # Intel on purpose: GitHub is short of arm64 macOS runners and cancels a job
-    # that waits 15 minutes for one. Same Xcode, x86_64 simulator.
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v7
-      - name: Show Swift / Xcode versions
-        run: |
-          swift --version
-          xcodebuild -version
-      - name: Select iOS Simulator
-        # Pick whatever the runner currently has so we don't have to chase
-        # Xcode-version-specific device names. We pick the first available
-        # iPhone — none of these tests depend on a specific device model.
-        id: select_simulator
-        run: |
-          DEVICE_NAME=$(xcrun simctl list devices available --json | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          iphones = [d["name"] for runtime in devices.values() for d in runtime if d["name"].startswith("iPhone")]
-          print(iphones[0] if iphones else "")
-          ')
-          if [ -z "$DEVICE_NAME" ]; then
-            echo "No iPhone simulator available on this runner" >&2
-            exit 1
-          fi
-          echo "device=$DEVICE_NAME" >> "$GITHUB_OUTPUT"
-          echo "Using simulator: $DEVICE_NAME"
-      - name: Run tests on iOS Simulator
-        # The package targets iOS only, so `swift test` cannot run on the
-        # macOS host. We boot an iOS Simulator and run the XCTest suite via
-        # xcodebuild, which exercises FlutterBridge against the real iOS
-        # concurrency runtime.
-        env:
-          SIMULATOR_NAME: ${{ steps.select_simulator.outputs.device }}
-        run: |
-          xcodebuild test \
-            -scheme AppIntentsBridge \
-            -destination "platform=iOS Simulator,name=$SIMULATOR_NAME,OS=latest" \
-            -derivedDataPath .build-ci

@@ -19,7 +19,7 @@ should not bump versions in their PRs.
 
 Before starting the release process:
 
-1. `main` is green on CI.
+1. `main` is green on CI, and the last Swift run on `main` passed (it only runs when the Swift package changes).
 2. All three packages have a `## [Unreleased]` section in their `CHANGELOG.md`
    summarising the changes since the previous release. Move those entries
    under the new version heading.
