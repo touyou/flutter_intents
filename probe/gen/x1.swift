@@ -51,21 +51,21 @@ struct PlaceSearch: TransientAppEntity {
     init() {}
 
     var _dartValues: [String: any Sendable] {
-        var values: [String: any Sendable] = [
+        var dartValues: [String: any Sendable] = [
             "text": text,
             "openNow": openNow,
             "tab": tab.rawValue,
         ]
         if let minimumRating {
-            values["minimumRating"] = minimumRating
+            dartValues["minimumRating"] = minimumRating
         }
         if let maximumDistance {
-            values["maximumDistance"] = maximumDistance
+            dartValues["maximumDistance"] = maximumDistance
         }
         if let date {
-            values["date"] = ISO8601DateFormatter().string(from: date)
+            dartValues["date"] = ISO8601DateFormatter().string(from: date)
         }
-        return values
+        return dartValues
     }
 }
 #else
@@ -98,21 +98,21 @@ struct PlaceSearch: TransientAppEntity {
     init() {}
 
     var _dartValues: [String: any Sendable] {
-        var values: [String: any Sendable] = [
+        var dartValues: [String: any Sendable] = [
             "text": text,
             "openNow": openNow,
             "tab": tab.rawValue,
         ]
         if let minimumRating {
-            values["minimumRating"] = minimumRating
+            dartValues["minimumRating"] = minimumRating
         }
         if let maximumDistance {
-            values["maximumDistance"] = maximumDistance
+            dartValues["maximumDistance"] = maximumDistance
         }
         if let date {
-            values["date"] = ISO8601DateFormatter().string(from: date)
+            dartValues["date"] = ISO8601DateFormatter().string(from: date)
         }
-        return values
+        return dartValues
     }
 }
 #endif
@@ -196,18 +196,18 @@ struct Itinerary: TransientAppEntity {
     init() {}
 
     var _dartValues: [String: any Sendable] {
-        var values: [String: any Sendable] = [
+        var dartValues: [String: any Sendable] = [
             "range": range._dartValues,
             "tabs": tabs.map { $0.rawValue },
             "budgets": budgets,
         ]
         if let stops {
-            values["stops"] = stops.map { $0._dartValues }
+            dartValues["stops"] = stops.map { $0._dartValues }
         }
         if let daysOff {
-            values["daysOff"] = daysOff.map { ISO8601DateFormatter().string(from: $0) }
+            dartValues["daysOff"] = daysOff.map { ISO8601DateFormatter().string(from: $0) }
         }
-        return values
+        return dartValues
     }
 }
 #else
@@ -237,18 +237,18 @@ struct Itinerary: TransientAppEntity {
     init() {}
 
     var _dartValues: [String: any Sendable] {
-        var values: [String: any Sendable] = [
+        var dartValues: [String: any Sendable] = [
             "range": range._dartValues,
             "tabs": tabs.map { $0.rawValue },
             "budgets": budgets,
         ]
         if let stops {
-            values["stops"] = stops.map { $0._dartValues }
+            dartValues["stops"] = stops.map { $0._dartValues }
         }
         if let daysOff {
-            values["daysOff"] = daysOff.map { ISO8601DateFormatter().string(from: $0) }
+            dartValues["daysOff"] = daysOff.map { ISO8601DateFormatter().string(from: $0) }
         }
-        return values
+        return dartValues
     }
 }
 #endif
@@ -271,7 +271,10 @@ extension ProductEntity {
             return nil
         }
         let detail = dict["detail"] as? String
-        return ProductEntity(id: id, name: name, detail: detail ?? "")
+        let price = dict["price"] as? Double
+        let stock = dict["stock"] as? Int
+        let restock = DartDate.parse(dict["restock"])
+        return ProductEntity(id: id, name: name, detail: detail ?? "", price: price ?? 0, stock: stock, restock: restock)
     }
 }
 
@@ -730,6 +733,21 @@ struct ProductEntity: AppEntity {
     var id: String
     var name: String
     var detail: String
+    @Property(title: "Price")
+    var price: Double
+    @Property(title: "Stock")
+    var stock: Int?
+    @Property(title: "Restock")
+    var restock: Date?
+
+    init(id: String, name: String, detail: String, price: Double = 0, stock: Int? = nil, restock: Date? = nil) {
+        self.id = id
+        self.name = name
+        self.detail = detail
+        self.price = price
+        self.stock = stock
+        self.restock = restock
+    }
 
     var displayRepresentation: DisplayRepresentation {
         return DisplayRepresentation(title: "\(name)", subtitle: "\(detail)")
@@ -749,7 +767,10 @@ struct ProductEntityQuery: EntityQuery {
                 return nil
             }
             let detail = dict["detail"] as? String
-            return ProductEntity(id: id, name: name, detail: detail ?? "")
+            let price = dict["price"] as? Double
+            let stock = dict["stock"] as? Int
+            let restock = DartDate.parse(dict["restock"])
+            return ProductEntity(id: id, name: name, detail: detail ?? "", price: price ?? 0, stock: stock, restock: restock)
         }
     }
 
@@ -763,7 +784,10 @@ struct ProductEntityQuery: EntityQuery {
                 return nil
             }
             let detail = dict["detail"] as? String
-            return ProductEntity(id: id, name: name, detail: detail ?? "")
+            let price = dict["price"] as? Double
+            let stock = dict["stock"] as? Int
+            let restock = DartDate.parse(dict["restock"])
+            return ProductEntity(id: id, name: name, detail: detail ?? "", price: price ?? 0, stock: stock, restock: restock)
         }
     }
 }
@@ -782,7 +806,10 @@ struct ProductEntityValueQuery: IntentValueQuery {
                 return nil
             }
             let detail = dict["detail"] as? String
-            return ProductEntity(id: id, name: name, detail: detail ?? "")
+            let price = dict["price"] as? Double
+            let stock = dict["stock"] as? Int
+            let restock = DartDate.parse(dict["restock"])
+            return ProductEntity(id: id, name: name, detail: detail ?? "", price: price ?? 0, stock: stock, restock: restock)
         }
     }
 }
@@ -869,7 +896,10 @@ extension ProductEntity: Transferable {
                         return nil
                     }
                     let detail = dict["detail"] as? String
-                    return ProductEntity(id: id, name: name, detail: detail ?? "")
+                    let price = dict["price"] as? Double
+                    let stock = dict["stock"] as? Int
+                    let restock = DartDate.parse(dict["restock"])
+                    return ProductEntity(id: id, name: name, detail: detail ?? "", price: price ?? 0, stock: stock, restock: restock)
                 }
                 guard let match = matches.first else {
                     throw AppIntentError.custom(
@@ -889,6 +919,9 @@ extension ProductEntity: Transferable {
 struct ProductEntitySnippetView: View {
     let snippetTitle: String
     let rowValue0: String
+    let rowValue1: String
+    let rowValue2: String
+    let rowValue3: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -901,6 +934,15 @@ struct ProductEntitySnippetView: View {
             LabeledContent("Detail") {
                 Text(rowValue0)
             }
+            LabeledContent("Price") {
+                Text(rowValue1)
+            }
+            LabeledContent("Stock") {
+                Text(rowValue2)
+            }
+            LabeledContent("Restock") {
+                Text(rowValue3)
+            }
         }
         .padding()
     }
@@ -912,7 +954,10 @@ extension ProductEntity: SnippetRepresentableEntity {
         CardSnippet(supportedFamilies: [.standard]) { entity, _ in
             ProductEntitySnippetView(
                 snippetTitle: "\(entity.name)",
-                rowValue0: "\(entity.detail)"
+                rowValue0: "\(entity.detail)",
+                rowValue1: "\(entity.price.formatted())",
+                rowValue2: "\(entity.stock.map(String.init) ?? "")",
+                rowValue3: "\(entity.restock?.formatted() ?? "")"
             )
         }
     }
@@ -940,7 +985,10 @@ func registerProductEntityRelevantEntitiesDonator() {
                 return nil
             }
             let detail = dict["detail"] as? String
-            return ProductEntity(id: id, name: name, detail: detail ?? "")
+            let price = dict["price"] as? Double
+            let stock = dict["stock"] as? Int
+            let restock = DartDate.parse(dict["restock"])
+            return ProductEntity(id: id, name: name, detail: detail ?? "", price: price ?? 0, stock: stock, restock: restock)
             }
             let entityContext = ProductEntity._relevantContext(context)
             switch operation {
@@ -990,7 +1038,7 @@ struct BoardEntity: AppEntity {
     var creationDate: Date
     @Property(title: "Modified")
     var lastModificationDate: Date
-    @Property(title: "Body", indexingKey: \.contentDescription)
+    @Property(title: "Body")
     var body: String?
 
     init(id: String, title: String, creationDate: Date = Date(), lastModificationDate: Date = Date(), body: String? = nil) {
@@ -1093,7 +1141,7 @@ extension BoardEntity: IndexedEntity {
 }
 
 #else
-@available(iOS 18.4, *)
+@available(iOS 17.0, *)
 struct BoardEntity: AppEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation =
         TypeDisplayRepresentation(name: "Board")
@@ -1106,7 +1154,7 @@ struct BoardEntity: AppEntity {
     var creationDate: Date
     @Property(title: "Modified")
     var lastModificationDate: Date
-    @Property(title: "Body", indexingKey: \.contentDescription)
+    @Property(title: "Body")
     var body: String?
 
     init(id: String, title: String, creationDate: Date = Date(), lastModificationDate: Date = Date(), body: String? = nil) {
@@ -1122,7 +1170,7 @@ struct BoardEntity: AppEntity {
     }
 }
 
-@available(iOS 18.4, *)
+@available(iOS 17.0, *)
 struct BoardEntityQuery: EntityQuery {
     /// App Group UserDefaults key written from Dart via setCachedValue.
     static let cacheKey = "app_intents.entities.com.example.app.BoardEntity"
@@ -2297,13 +2345,16 @@ struct GuideEntity: AppEntity {
 
     var id: String
     var name: String
-    @Property(title: "text", description: "The full text of the guide", authenticationPolicy: .requiresLocalDeviceAuthentication, indexingKey: \.contentDescription)
+    @Property(title: "text", description: "The full text of the guide", indexingKey: \.contentDescription)
     var text: String?
+    @Property(title: "Notes", authenticationPolicy: .requiresLocalDeviceAuthentication)
+    var notes: String?
 
-    init(id: String, name: String, text: String? = nil) {
+    init(id: String, name: String, text: String? = nil, notes: String? = nil) {
         self.id = id
         self.name = name
         self.text = text
+        self.notes = notes
     }
 
     var displayRepresentation: DisplayRepresentation {
@@ -2324,7 +2375,8 @@ struct GuideEntityQuery: EntityQuery {
                 return nil
             }
             let text = dict["text"] as? String
-            return GuideEntity(id: id, name: name, text: text)
+            let notes = dict["notes"] as? String
+            return GuideEntity(id: id, name: name, text: text, notes: notes)
         }
     }
 
@@ -2338,7 +2390,8 @@ struct GuideEntityQuery: EntityQuery {
                 return nil
             }
             let text = dict["text"] as? String
-            return GuideEntity(id: id, name: name, text: text)
+            let notes = dict["notes"] as? String
+            return GuideEntity(id: id, name: name, text: text, notes: notes)
         }
     }
 }
@@ -2353,12 +2406,15 @@ struct GuideEntity: AppEntity {
 
     var id: String
     var name: String
+    @Property(indexingKey: \.contentDescription)
     var text: String?
+    var notes: String?
 
-    init(id: String, name: String, text: String? = nil) {
+    init(id: String, name: String, text: String? = nil, notes: String? = nil) {
         self.id = id
         self.name = name
         self.text = text
+        self.notes = notes
     }
 
     var displayRepresentation: DisplayRepresentation {
@@ -2379,7 +2435,8 @@ struct GuideEntityQuery: EntityQuery {
                 return nil
             }
             let text = dict["text"] as? String
-            return GuideEntity(id: id, name: name, text: text)
+            let notes = dict["notes"] as? String
+            return GuideEntity(id: id, name: name, text: text, notes: notes)
         }
     }
 
@@ -2393,7 +2450,8 @@ struct GuideEntityQuery: EntityQuery {
                 return nil
             }
             let text = dict["text"] as? String
-            return GuideEntity(id: id, name: name, text: text)
+            let notes = dict["notes"] as? String
+            return GuideEntity(id: id, name: name, text: text, notes: notes)
         }
     }
 }
@@ -2444,7 +2502,6 @@ func registerOnscreenEntities() {
             guard #available(iOS 27.0, *) else { return nil }
             return EntityIdentifier(for: BoardEntity.self, identifier: id)
             #else
-            guard #available(iOS 18.4, *) else { return nil }
             return EntityIdentifier(for: BoardEntity.self, identifier: id)
             #endif
         case "com.example.app.StoreEntity":
