@@ -149,4 +149,31 @@ void main() {
       contains('@available(iOS 27.3, *)\n@AppEntity(schema: .mail.account)\n'),
     );
   });
+
+  test('keeps an entity policy that has no property to cover', () {
+    const info = EntityInfo(
+      className: 'AccountEntity',
+      identifier: 'com.example.Account',
+      title: 'Account',
+      pluralTitle: 'Accounts',
+      authenticationPolicy: IntentAuthenticationType.requiresAuthentication,
+      properties: [
+        EntityPropertyInfo(
+          fieldName: 'id',
+          dartType: 'String',
+          role: EntityPropertyRole.id,
+        ),
+        EntityPropertyInfo(
+          fieldName: 'name',
+          dartType: 'String',
+          role: EntityPropertyRole.title,
+        ),
+      ],
+    );
+
+    expect(
+      _on.generateEntity(info),
+      contains('IntentAuthenticationPolicy = .requiresAuthentication'),
+    );
+  });
 }

@@ -67,30 +67,56 @@ void main() {
     expect(info.hasAuthenticationPolicies, isFalse);
   });
 
-  test('rejects a policy on a value that is shown or exported', () {
-    for (final (entity, fields) in [
-      ('', '@EntityTitle() $_policy late final String name;'),
-      (
-        'exportAs: EntityExportType.place,',
+  group('rejects a policy on a value that is also', () {
+    const entityPolicy =
+        'authenticationPolicy: IntentAuthentication.requiresAuthentication,';
+    const name = '@EntityTitle() late final String name;';
+    const export = 'exportAs: EntityExportType.place,';
+    String place(String latitude) =>
         '''
-          @EntityTitle() late final String name;
-          @EntityExportField(EntityExportRole.latitude) $_policy
-          late final double latitude;
-          @EntityExportField(EntityExportRole.longitude)
-          late final double longitude;
-        ''',
+      $name
+      @EntityExportField(EntityExportRole.latitude) $latitude
+      late final double latitude;
+      @EntityExportField(EntityExportRole.longitude)
+      late final double longitude;
+    ''';
+
+    for (final (path, entity, fields) in [
+      (
+        'part of what identifies the entity',
+        '',
+        '@EntityTitle() $_policy late final String name;',
+      ),
+      ('exported to other apps', export, place(_policy)),
+      (
+        'exported to other apps',
+        '$export $entityPolicy',
+        place('@EntityProperty()'),
+      ),
+      (
+        "part of the entity's identifier",
+        'syncable: true,',
+        '$name @EntityStableId() $_policy late final String serverId;',
+      ),
+      (
+        'copied to the Spotlight index',
+        entityPolicy,
+        "$name @EntityProperty(indexingKey: 'contentDescription') "
+            'late final String notes;',
       ),
     ]) {
-      expect(
-        _analyze(entity: entity, fields: fields),
-        throwsA(
-          isA<InvalidGenerationSourceError>().having(
-            (e) => e.message,
-            'message',
-            contains('cannot protect the value'),
+      test('$path${entity.contains('Policy') ? ' (from the entity)' : ''}', () {
+        expect(
+          _analyze(entity: entity, fields: fields),
+          throwsA(
+            isA<InvalidGenerationSourceError>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('cannot protect'), contains(path)),
+            ),
           ),
-        ),
-      );
+        );
+      });
     }
   });
 }

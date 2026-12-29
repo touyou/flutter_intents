@@ -85,6 +85,15 @@ class GenerableAnalyzer {
         element: field,
       );
     }
+    final policy = annotation.getField('authenticationPolicy');
+    if (policy != null && !policy.isNull) {
+      throw InvalidGenerationSourceError(
+        '@EntityProperty(authenticationPolicy:) on `${field.name}` has no '
+        'effect: Siri fills in a generable entity, so there is nothing of the '
+        "app's to read. Set the policy on the intent instead.",
+        element: field,
+      );
+    }
 
     final dartType = field.type.getDisplayString();
     final baseType = dartType.endsWith('?')

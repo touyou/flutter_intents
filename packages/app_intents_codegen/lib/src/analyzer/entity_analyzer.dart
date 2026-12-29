@@ -136,7 +136,8 @@ class EntityAnalyzer {
     final properties = _extractProperties(element);
     _validateExport(element, exportAs, properties);
     _validateStableId(element, syncable: syncable, properties: properties);
-    _validateAuthentication(element, properties);
+    final authenticationPolicy = _parsePolicy(annotation);
+    _validateAuthentication(element, properties, authenticationPolicy);
     if (suggestedLimit != null && suggestedLimit <= 0) {
       throw InvalidGenerationSourceError(
         '@EntitySpec(suggestedLimit: $suggestedLimit) on `${element.name}` must '
@@ -174,7 +175,7 @@ class EntityAnalyzer {
       syncable: syncable,
       relevantEntities: relevantEntities,
       suggestedLimit: suggestedLimit,
-      authenticationPolicy: _parsePolicy(annotation),
+      authenticationPolicy: authenticationPolicy,
     );
   }
 
@@ -230,20 +231,31 @@ class EntityAnalyzer {
     return policy == IntentAuthenticationType.alwaysAllowed ? null : policy;
   }
 
-  /// Rejects a policy on a field that also leaves the app some other way, where
-  /// nothing would check it.
+  /// Rejects a policy on a field that also reaches the system some other way,
+  /// where nothing would check it. An entity's own [policy] leaves out what
+  /// identifies the entity, which is documented as always shown.
   void _validateAuthentication(
     ClassElement element,
     List<EntityPropertyInfo> properties,
+    IntentAuthenticationType? policy,
   ) {
     for (final property in properties) {
-      if (property.authenticationPolicy == null) continue;
-      final shown = property.role != EntityPropertyRole.none;
-      if (!shown && property.exportRole == null) continue;
+      final own = property.authenticationPolicy != null;
+      if (!own && (policy == null || !property.exposeAsProperty)) continue;
+      final path = switch (property) {
+        EntityPropertyInfo(isStableId: true) =>
+          "part of the entity's identifier",
+        EntityPropertyInfo(exportRole: _?) => 'exported to other apps',
+        EntityPropertyInfo(indexingKey: _?) => 'copied to the Spotlight index',
+        EntityPropertyInfo(:final role)
+            when own && role != EntityPropertyRole.none =>
+          'part of what identifies the entity',
+        _ => null,
+      };
+      if (path == null) continue;
       throw InvalidGenerationSourceError(
-        '@EntityProperty(authenticationPolicy:) on '
-        '`${element.name}.${property.fieldName}` cannot protect the value: the '
-        'field is also ${shown ? 'part of how the entity is displayed' : 'exported to other apps'}, '
+        'An authenticationPolicy cannot protect '
+        '`${element.name}.${property.fieldName}`: the field is also $path, '
         'which asks for no authentication. Put the private value in a field of '
         'its own.',
         element: element,

@@ -1549,7 +1549,7 @@ iOS 27.3 SDK で追加されました。
 - `@GenerableEntitySpec` は、iOS / macOS / visionOS 27.3 では `@AppEntity(.generable)`、
   ほかでは普通の `TransientAppEntity` になります。
   [Siri が値を埋める型](#siri-が値を埋める型)を見てください。
-- `video` のエンティティ、説明文の付いたエンティティ（またはそれらを含む union）、generable
+- `video` のエンティティ、説明文や認証の指定の付いたエンティティ（またはそれらを含む union）、generable
   エンティティを受け取る Intent は、一緒に 27.3 の分岐へ移ります。その App Shortcut は
   `if #available(iOS 27.3, *)` で囲まれます。
 
@@ -1618,8 +1618,13 @@ final double balance;
 - この指定を出せないビルドでは、守りたいプロパティはシステムから見えなくなります。
   `--experimental=authentication-policy`、`APP_INTENTS_WWDC26`、27.3 SDK のどれかが無い
   ビルドのことです。確認なしで表に出ることはありません。
-- タイトル・サブタイトル・画像はエンティティを見分けるためのもので、いつも表示されます。
-  これらに付けると生成時のエラーになります。人に見せたくない値は入れないでください。
+- id・タイトル・サブタイトル・画像はエンティティを見分けるためのもので、いつも渡されます。
+  人に見せたくない値は入れないでください。
+- これらに指定を付けると生成時のエラーになります。`indexingKey` / `@EntityExportField` /
+  `@EntityStableId` を付けたフィールドを守ろうとしたときも同じです。Spotlight やほかのアプリ、
+  識別子には、確認なしで値が渡るためです。
+- この指定が効くのは、システムがエンティティから読む値です。Intent が返す値は
+  `@IntentSpec(authenticationPolicy:)` でも守ってください。
 - 説明文と同じように、この指定が入ったビルドでは、エンティティと、それを受け取る Intent は
   iOS 27.3 以降だけのものになります。
 

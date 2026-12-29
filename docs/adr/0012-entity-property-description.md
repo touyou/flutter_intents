@@ -87,8 +87,12 @@ Intent・App Shortcut は出てこない。App Schema（#49）を採用したと
 
 - 指定を出せない分岐（`#else` と、フラグを付けない生成）では、そのフィールドを `@Property` に
   しない。値はエンティティの中に残るが、システムからは見えない
-- タイトル・サブタイトル・画像と、`@EntityExportField` のフィールドに付けたら生成時のエラーに
-  する。どちらも認証を求めずに表に出る経路があり、指定が効かないため
+- id・タイトル・サブタイトル・画像に付けたら生成時のエラーにする。`@EntityExportField` /
+  `@EntityStableId` / `indexingKey` のフィールドも、エンティティの指定で守る場合を含めて
+  エラーにする。どれも認証を求めずに値が渡る経路があり、指定が効かないため。Apple の説明でも、
+  プロパティの指定が効くのは Siri の応答だけ（[Bringing custom actions and content to
+  Siri](https://developer.apple.com/documentation/appintents/bringing-custom-actions-and-content-to-siri)、
+  2026-12-30 確認）
 - `schema:` のマクロは格納プロパティを自分で公開する。`schema:` のある形だけを有効にして
   `authentication-policy` を付けない生成は、指定が黙って消えるのでエラーにする
 - エンティティの指定は各プロパティの最低限で、弱い指定は引き上げられる（Apple の
