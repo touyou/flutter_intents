@@ -64,7 +64,7 @@ void main(List<String> args) {
     ],
   );
 
-  // Entity exercising already-merged #49 schema + #55 ownership + #50 indexingKey
+  // Entity exercising already-merged #49 schema + #55 ownership
   // (regression guard), again without cache-key features.
   const boardEntity = EntityInfo(
     className: 'BoardEntity',
@@ -110,7 +110,6 @@ void main(List<String> args) {
         role: EntityPropertyRole.none,
         exposeAsProperty: true, // #50 @Property
         propertyTitle: 'Body',
-        indexingKey: 'contentDescription',
       ),
     ],
   );

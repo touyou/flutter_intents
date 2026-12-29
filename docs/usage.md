@@ -1751,6 +1751,7 @@ known vocabulary:
   title: 'Board',
   pluralTitle: 'Boards',
   schema: 'whiteboard.board',
+  indexed: true, // see "Searchable entities" below
 )
 class BoardEntitySpec extends EntitySpecBase<Board> {
   @EntityId()
@@ -1797,11 +1798,17 @@ is missing. Take it seriously: Swift compiles without the missing member, and th
 build stops only at its last step, when Xcode exports the App Intents metadata
 (`Missing required property 'title' from AppSchemaEntity 'video.movie'`).
 
+- **Every member counts, optional ones too.** An optional property may be empty,
+  but it has to be declared, and it has to be nullable exactly where the schema's
+  is. An entity may add properties of its own; an intent may add only optional
+  parameters.
+- **Searchable entities**: an entity with a schema that an intent with a schema
+  takes needs `indexed: true` or `valueQuery: true`, so Siri can find it by name.
+  `enumerable: true` is not enough.
 - Many schemas ask for something this package cannot generate yet: a list of
   text or files, `AttributedString`, a person, an entity property that holds
-  another entity, an intent that returns a value, or one that conforms to
-  `OpenIntent` or `DeleteIntent`. The warning says "not supported by this
-  package" for those. Leave `schema:` off until then; the intent still works in
+  another entity, or an intent that returns a value. The warning says "not
+  supported by this package" for those. Leave `schema:` off until then; the intent still works in
   Shortcuts.
 - `AppSchemas.<domain>.<schema>` names the common ones in `messages`, `mail`,
   `photos`, `system` and `video`, and any `'domain.schema'` string works. Being
