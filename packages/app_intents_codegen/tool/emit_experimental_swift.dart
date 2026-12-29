@@ -635,7 +635,7 @@ void main(List<String> args) {
     guideEntity,
   ];
   if (exportable) {
-    final problems = checkAppSchemas(intents: intents, entities: entities);
+    final problems = checkAppSchemas(gen, intents: intents, entities: entities);
     if (problems.isNotEmpty) throw StateError(problems.join('\n'));
   }
 

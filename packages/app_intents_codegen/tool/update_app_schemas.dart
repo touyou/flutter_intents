@@ -69,16 +69,13 @@ String _entry(String key, String kind, Map<String, dynamic> page) {
             ).firstMatch(listing)?[1]?.split(',').map((p) => p.trim()) ??
             const <String>[];
   final returnsValue = listing.contains('ReturnsValue<');
-  final deprecated = (page['metadata']['platforms'] as List).any(
-    (p) => p['name'] == 'iOS' && p['deprecatedAt'] != null,
-  );
 
   final fields = members.entries.map((m) => "'${m.key}': '${m.value}'");
   return "'$key': AppSchemaDefinition(AppSchemaKind.$kind"
       '${members.isEmpty ? '' : ', members: {${fields.join(', ')}}'}'
       '${protocols.isEmpty ? '' : ', protocols: [${protocols.map((p) => "'$p'").join(', ')}]'}'
       '${returnsValue ? ', returnsValue: true' : ''}'
-      '${deprecated ? ', deprecated: true' : ''}),';
+      '),';
 }
 
 Future<void> main() async {

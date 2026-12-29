@@ -1752,7 +1752,7 @@ class RenameBoardIntentSpec extends IntentSpecBase {
 フィールドの名前は自由に決めるものではなく、スキーマに合わせます。求められるプロパティや
 パラメータは、スキーマごとの
 [Apple のページ](https://developer.apple.com/documentation/appintents/app-schema-domains)に
-載っています。`generate_swift` はその一覧の写しと宣言を見比べて、足りないものを名前つきで
+載っています。`app-schema` を有効にすると、`generate_swift` はその一覧の写しと宣言を見比べて、足りないものを名前つきで
 警告します。足りなくても Swift のコンパイルは通り、ビルドの最後、Xcode が App Intents の
 メタデータを書き出すところで初めて止まるので、警告が出たら直してください
 （`Missing required property 'title' from AppSchemaEntity 'video.movie'`）。
@@ -1763,6 +1763,7 @@ class RenameBoardIntentSpec extends IntentSpecBase {
 - **検索できるエンティティ**: スキーマつきの Intent が受け取る、スキーマつきのエンティティには、
   Siri が名前で探せるように `indexed: true` か `valueQuery: true` が必要です。
   `enumerable: true` だけでは足りません。
+- enum と union のケースは見比べません。
 - このパッケージがまだ生成できないものを求めるスキーマも多くあります。文字やファイルの
   リスト、`AttributedString`、人物、ほかのエンティティを持つプロパティ、値を返す Intent
   などです。警告に「not supported by this package」と出たら、対応するまで `schema:` を

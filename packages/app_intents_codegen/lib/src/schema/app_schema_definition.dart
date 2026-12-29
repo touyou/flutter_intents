@@ -23,7 +23,6 @@ class AppSchemaDefinition {
     this.members = const {},
     this.protocols = const [],
     this.returnsValue = false,
-    this.deprecated = false,
   });
 
   /// The macro the schema belongs to.
@@ -38,7 +37,4 @@ class AppSchemaDefinition {
 
   /// Whether the intent's `perform()` returns a value.
   final bool returnsValue;
-
-  /// Whether Apple has deprecated the schema.
-  final bool deprecated;
 }

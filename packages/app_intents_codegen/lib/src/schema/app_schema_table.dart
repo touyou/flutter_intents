@@ -217,7 +217,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'books.playAudiobook': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .books.audiobook)'},
-    deprecated: true,
   ),
   'books.relativeCharacterSpacingChange': AppSchemaDefinition(
     AppSchemaKind.enumeration,
@@ -232,7 +231,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'books.search': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'criteria': 'StringSearchCriteria'},
-    deprecated: true,
   ),
   'books.settings': AppSchemaDefinition(
     AppSchemaKind.entity,
@@ -355,7 +353,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'browser.search': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'criteria': 'StringSearchCriteria'},
-    deprecated: true,
   ),
   'browser.switchTab': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -652,7 +649,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'journal.search': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'criteria': 'StringSearchCriteria'},
-    deprecated: true,
   ),
   'journal.updateEntry': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -1143,7 +1139,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'photos.openAsset': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .photos.asset)'},
-    deprecated: true,
   ),
   'photos.pasteEdits': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -1173,7 +1168,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'photos.search': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'criteria': 'StringSearchCriteria'},
-    deprecated: true,
   ),
   'photos.setDepth': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -1619,7 +1613,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'system.search': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'criteria': 'StringSearchCriteria'},
-    deprecated: true,
   ),
   'system.searchInApp': AppSchemaDefinition(
     AppSchemaKind.intent,
