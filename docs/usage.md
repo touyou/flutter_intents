@@ -2080,7 +2080,9 @@ routes: set it each time the screen comes to the front, and call
 `clearOnscreenEntity()` only when no other screen has set one since.
 
 - Only what can be seen is reported. For "share the selected ones" with selected
-  items scrolled away, report them yourself with `setOnscreenEntities`.
+  items scrolled away, report them yourself with `setOnscreenEntities`. That
+  replaces the whole list, so don't mix it with `OnscreenEntityRegion` on the same
+  screen.
 - Siri looks the entity up with its query, so the entity needs a query that can
   answer for that id.
 - An entity with a dual identifier (`@EntityStableId`) is not reported when the

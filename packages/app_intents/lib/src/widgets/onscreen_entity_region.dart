@@ -20,8 +20,9 @@ import '../models/onscreen_entity.dart';
 /// )
 /// ```
 ///
-/// A region reports the part of itself that can be seen, and nothing while it is
-/// scrolled away, hidden or on a covered route. iOS 18.4+; elsewhere it only
+/// A region reports the part of itself that nothing around it clips away, and
+/// nothing while it is scrolled away, hidden or not on the current route. It
+/// cannot tell when a sibling is painted over it. iOS 18.4+; elsewhere it only
 /// builds [child]. Needs the generated
 /// `registerOnscreenEntities()` in AppDelegate.
 class OnscreenEntityRegion extends StatefulWidget {
