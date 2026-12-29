@@ -58,16 +58,32 @@ data class Trip(
 )
 
 private fun Trip.toDartValues(): Map<String, Any?> = mapOf(
-    "first" to first,
-    "second" to second,
-    "others" to others,
-    "more" to more,
+    "first" to first.toDartValues(),
+    "second" to second?.toDartValues(),
+    "others" to others.map { it.toDartValues() },
+    "more" to more?.map { it.toDartValues() },
     "cabins" to cabins,
     "dates" to dates,
     "ages" to ages.toList(),
     "flags" to flags?.toList(),
     "n" to n,
     "cabin" to cabin,
+)
+
+/**
+ * Leg
+ */
+@AppFunctionSerializable(isDescribedByKDoc = true)
+data class Leg(
+    /** DESC_stop "q" */
+    val stop: String,
+    /** DESC_km "q" */
+    val km: DoubleArray? = null,
+)
+
+private fun Leg.toDartValues(): Map<String, Any?> = mapOf(
+    "stop" to stop,
+    "km" to km?.toList(),
 )
 
 /**
