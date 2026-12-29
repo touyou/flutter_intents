@@ -2050,6 +2050,8 @@ struct PlaceEntity: AppEntity {
 
     static var defaultQuery = PlaceEntityQuery()
 
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
     var id: String
     @Property(title: "Name", description: "What the person calls the place")
     var name: String
@@ -2163,9 +2165,7 @@ struct PlaceEntity: AppEntity {
     static var defaultQuery = PlaceEntityQuery()
 
     var id: String
-    @Property(title: "Name")
     var name: String
-    @Property(title: "Rating")
     var rating: Int
 
     init(id: String, name: String, rating: Int = 0) {
@@ -2297,7 +2297,7 @@ struct GuideEntity: AppEntity {
 
     var id: String
     var name: String
-    @Property(title: "text", description: "The full text of the guide", indexingKey: \.contentDescription)
+    @Property(title: "text", description: "The full text of the guide", authenticationPolicy: .requiresLocalDeviceAuthentication, indexingKey: \.contentDescription)
     var text: String?
 
     init(id: String, name: String, text: String? = nil) {
@@ -2353,7 +2353,6 @@ struct GuideEntity: AppEntity {
 
     var id: String
     var name: String
-    @Property(indexingKey: \.contentDescription)
     var text: String?
 
     init(id: String, name: String, text: String? = nil) {
@@ -2405,7 +2404,6 @@ struct GuideEntityQuery: EntityQuery {
 @available(iOS 17.0, *)
 struct GuideEntitySnippetView: View {
     let snippetTitle: String
-    let snippetSubtitle: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -2415,9 +2413,6 @@ struct GuideEntitySnippetView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(snippetTitle)
                         .font(.headline)
-                    Text(snippetSubtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
                 }
             }
         }
@@ -2430,8 +2425,7 @@ extension GuideEntity: SnippetRepresentableEntity {
     static var snippet: some EntitySnippetContent<GuideEntity> {
         CardSnippet(supportedFamilies: [.standard]) { entity, _ in
             GuideEntitySnippetView(
-                snippetTitle: "\(entity.name)",
-                snippetSubtitle: "\(entity.text ?? "")"
+                snippetTitle: "\(entity.name)"
             )
         }
     }
