@@ -1585,8 +1585,14 @@ flutter build ios --simulator
 xcrun sirimetadataanalyzer build/ios/iphonesimulator/Runner.app
 ```
 
-`--language ja` を付けると翻訳した文章を調べます。知らせるだけで、指摘があっても CI は
+`--language ja` を付けると翻訳した文章を調べます。英語だけを見る決まりもあるので、付けない
+ほうも実行してください。知らせるだけで、指摘があっても CI は
 失敗しません。`--format json` の出力を使えば自分で判定できます。
+
+依頼に対して Siri が実際に何をするかは、Apple の
+[Siri Evaluations](https://developer.apple.com/documentation/sirievaluations) で会話の台本を
+実機に流して確かめられます。生成される Intent とエンティティは普通の Swift の型なので、
+Apple の手順がそのまま使えます。
 
 #### エンティティのプロパティの説明文
 

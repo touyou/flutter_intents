@@ -1622,8 +1622,15 @@ flutter build ios --simulator
 xcrun sirimetadataanalyzer build/ios/iphonesimulator/Runner.app
 ```
 
-Add `--language ja` to check a translation. It only reports, so it does not fail
+Add `--language ja` to check a translation as well; some rules look at English
+only, so run it both ways. It only reports, so it does not fail
 a CI job on its findings; `--format json` gives you something to test.
+
+To see what Siri really does with a request, run scripted conversations on a
+device with Apple's
+[Siri Evaluations](https://developer.apple.com/documentation/sirievaluations).
+The generated intents and entities are ordinary Swift types, so Apple's guide
+applies as it is.
 
 #### Describing entity properties
 
