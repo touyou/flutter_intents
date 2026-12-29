@@ -1,5 +1,6 @@
 ## Unreleased
 
+- `generate_swift` warns when a `schema:` declaration lacks something its App Schema asks for, naming the property or parameter. Such a build used to fail only at its last step, the App Intents metadata export (#246).
 - `@GenerableEntitySpec` classes as `@IntentParam` types (#200). Dart gets a `<class>FromMap` factory and the handler receives the class.
   - iOS (experimental, 27.3 SDK): `@AppEntity(.generable)` behind the new `--experimental=generable`. Every intent that takes one then needs iOS 27.3. Without the flag, a plain `TransientAppEntity`.
   - Android: an `@AppFunctionSerializable` data class with the property descriptions as KDoc.

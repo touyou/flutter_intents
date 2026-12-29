@@ -1702,34 +1702,69 @@ and finish by reading the plan back.
 ### App Schema (#49) — カタログの利用
 
 スキーマを渡すと、Siri/Apple Intelligence が既知の語彙でエンティティ/インテントを理解
-します。ライブラリは型付きカタログを同梱しており、マジック文字列を手書きせずに済みます:
+します:
 
 ```dart
-import 'package:app_intents_annotations/app_intents_annotations.dart';
-
 @EntitySpec(
-  identifier: 'com.example.app.MessageEntity',
-  title: 'Message',
-  pluralTitle: 'Messages',
-  schema: AppSchemas.messages.message, // == 'messages.message'
+  identifier: 'com.example.app.BoardEntity',
+  title: 'Board',
+  pluralTitle: 'Boards',
+  schema: 'whiteboard.board',
 )
-class MessageEntitySpec extends EntitySpecBase<Message> { /* ... */ }
+class BoardEntitySpec extends EntitySpecBase<Board> {
+  @EntityId()
+  final String id;
+
+  @EntityTitle()
+  final String title;
+
+  @EntityProperty(title: 'Created')
+  final DateTime creationDate;
+
+  @EntityProperty(title: 'Modified')
+  final DateTime lastModificationDate;
+
+  BoardEntitySpec({
+    required this.id,
+    required this.title,
+    required this.creationDate,
+    required this.lastModificationDate,
+  });
+}
 
 @IntentSpec(
-  identifier: 'com.example.app.sendMessage',
-  title: 'Send Message',
-  schema: AppSchemas.messages.sendMessage,
+  identifier: 'com.example.app.renameBoard',
+  title: 'Rename Board',
+  schema: 'whiteboard.updateBoard',
 )
-class SendMessageIntentSpec extends IntentSpecBase { /* ... */ }
+class RenameBoardIntentSpec extends IntentSpecBase {
+  @IntentParam(title: 'Board', entityType: 'BoardEntitySpec')
+  final String target;
+
+  @IntentParam(title: 'Title', isOptional: true)
+  final String? title;
+
+  RenameBoardIntentSpec({required this.target, this.title});
+}
 ```
 
-- `AppSchemaDomain` は iOS 27 の既知ドメインを列挙（`messages`, `mail`, `photos`,
-  `calendar`, `maps`, `imageGeneration`, `visualIntelligence` など）。
-- `AppSchemas.<domain>.<schema>` は検証済み識別子を公開（現状 `messages` / `mail` /
-  `photos`、順次拡充）。
-- カタログは**非網羅**です — システムは生文字列で照合するため、任意の `'domain.schema'`
-  が使えます。未収録のスキーマは
-  `schema: AppSchemas.of(AppSchemaDomain.calendar, 'event')` → `'calendar.event'`。
+フィールドの名前は自由に決めるものではなく、スキーマに合わせます。求められるプロパティや
+パラメータは、スキーマごとの
+[Apple のページ](https://developer.apple.com/documentation/appintents/app-schema-domains)に
+載っています。`generate_swift` はその一覧の写しと宣言を見比べて、足りないものを名前つきで
+警告します。足りなくても Swift のコンパイルは通り、ビルドの最後、Xcode が App Intents の
+メタデータを書き出すところで初めて止まるので、警告が出たら直してください
+（`Missing required property 'title' from AppSchemaEntity 'video.movie'`）。
+
+- このパッケージがまだ生成できないものを求めるスキーマも多くあります。文字やファイルの
+  リスト、`AttributedString`、人物、ほかのエンティティを持つプロパティ、値を返す Intent、
+  `OpenIntent` や `DeleteIntent` に適合する Intent などです。警告に「not supported by this package」と出たら、対応するまで `schema:` を
+  外してください。Intent はショートカットでそのまま使えます。
+- `AppSchemas.<domain>.<schema>` には `messages` / `mail` / `photos` / `system` / `video` の
+  主なものがあり、ほかも `'domain.schema'` の文字列で渡せます。カタログにあるのは名前が
+  正しいという意味で、いま満たせるとは限りません。`messages.message` と `video` の大半は
+  まだ満たせません。
+- `video`（iOS / tvOS / visionOS 27.3）は 27.3 SDK でだけコンパイルされます。
 
 ### アプリ間エンティティ export (#54)
 
