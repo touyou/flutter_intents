@@ -385,6 +385,9 @@ if #available(iOS 17.0, *) {
       return try await plugin.getSuggestedEntitiesAsync(entityIdentifier: entityIdentifier)
     }
 
+    // 画面のエンティティを Siri に伝える場合のみ（後述「オンスクリーン認識」参照）。
+    registerOnscreenEntities()
+
     // @AppShortcutsProvider を宣言している場合のみ。ショートカットのパラメータを
     // 今すぐ、そしてエンティティキャッシュへの書き込みのたびに取得させる。これがないと
     // エンティティパラメータを含むフレーズは表示されない（後述「エンティティパラメータを
@@ -2075,20 +2078,9 @@ if #available(iOS 17.0, *) {
 }
 ```
 
-**1 つのエンティティの画面**: 画面を開いたときに伝えます。
-
-```dart
-await AppIntents().setOnscreenEntity(
-  'com.example.app.TaskEntity', task.id, title: task.title,
-);
-// 画面を離れるとき:
-await AppIntents().clearOnscreenEntity();
-```
-
-エンティティを `NSUserActivity` に載せ、Flutter を表示しているビューコントローラに付けます。
-
-**リストやグリッド**: 項目を 1 つずつ包みます。見えている項目とその位置を、スクロール中も
-パッケージが伝えます。
+そのうえで、エンティティを見せている部分を包みます。リストやグリッドなら項目を 1 つずつ、
+1 つのエンティティの画面なら本文全体です。見えているものとその位置を、スクロール中や画面が
+変わったときもパッケージが伝えます。
 
 ```dart
 OnscreenEntityRegion(
@@ -2104,6 +2096,13 @@ Flutter は全体を 1 つのビューに描くので、独自に描画するビ
 を使います。位置を自分で管理しているなら、ウィジェットの代わりに
 `AppIntents().setOnscreenEntities([...])` を呼びます。
 
+`AppIntents().setOnscreenEntity(type, id, title:)` は、1 つのエンティティを
+`NSUserActivity` に載せます。iOS 18.2 から使えますが、画面の移動には追従しません。その画面が
+前に出るたびに呼び、`clearOnscreenEntity()` は、あとから別の画面が設定していないときだけ
+呼びます。
+
+- 伝わるのは見えているものだけです。選択した項目がスクロールで隠れていても「選んだものを
+  共有して」に答えたいときは、`setOnscreenEntities` で自分で伝えます。
 - Siri はエンティティをクエリで引くので、その id に答えられるクエリが必要です。
 - 二重の識別子（`@EntityStableId`）を持つエンティティは、`donation` を有効にすると伝わりません。
 - Siri が「これ」を解決することは、まだ実機で確かめていません。
