@@ -234,36 +234,6 @@ class WidgetSwiftGenerator {
     final i2 = '$_indent$_indent';
     final i3 = '$_indent$_indent$_indent';
 
-    buffer.writeln('/// Parses an ISO-8601 timestamp sent from Dart.');
-    buffer.writeln('///');
-    buffer.writeln(
-      '/// Dart\'s `DateTime.toIso8601String()` always emits fractional',
-    );
-    buffer.writeln(
-      '/// seconds, which a default `ISO8601DateFormatter` rejects — and a',
-    );
-    buffer.writeln(
-      '/// rejected date silently drops the whole donation. A formatter',
-    );
-    buffer.writeln(
-      '/// configured for fractional seconds in turn rejects second-precision',
-    );
-    buffer.writeln('/// input, so both are tried.');
-    buffer.writeln(_availability);
-    buffer.writeln('func appIntentsParseISO8601(_ value: String) -> Date? {');
-    buffer.writeln('${_indent}let fractional = ISO8601DateFormatter()');
-    buffer.writeln(
-      '$_indent'
-      'fractional.formatOptions = '
-      '[.withInternetDateTime, .withFractionalSeconds]',
-    );
-    buffer.writeln(
-      '${_indent}if let date = fractional.date(from: value) { return date }',
-    );
-    buffer.writeln('${_indent}return ISO8601DateFormatter().date(from: value)');
-    buffer.writeln('}');
-    buffer.writeln();
-
     buffer.writeln('/// Decodes the relevance map sent from Dart.');
     buffer.writeln(_availability);
     buffer.writeln(
@@ -274,7 +244,7 @@ class WidgetSwiftGenerator {
 
     buffer.writeln('${i1}case "date":');
     buffer.writeln('${i2}guard let value = map["date"] as? String,');
-    buffer.writeln('$i2      let date = appIntentsParseISO8601(value)');
+    buffer.writeln('$i2      let date = DartDate.parse(value)');
     buffer.writeln('${i2}else { return nil }');
     buffer.writeln(
       '${i2}if #available(iOS 26.0, *), let kind = map["dateKind"] as? String {',
@@ -288,8 +258,8 @@ class WidgetSwiftGenerator {
     buffer.writeln('${i1}case "dateRange":');
     buffer.writeln('${i2}guard let startValue = map["start"] as? String,');
     buffer.writeln('$i2      let endValue = map["end"] as? String,');
-    buffer.writeln('$i2      let start = appIntentsParseISO8601(startValue),');
-    buffer.writeln('$i2      let end = appIntentsParseISO8601(endValue),');
+    buffer.writeln('$i2      let start = DartDate.parse(startValue),');
+    buffer.writeln('$i2      let end = DartDate.parse(endValue),');
     buffer.writeln('$i2      start <= end');
     buffer.writeln('${i2}else { return nil }');
     buffer.writeln('${i2}if #available(iOS 26.0, *) {');
@@ -404,7 +374,7 @@ class WidgetSwiftGenerator {
         '${indent}if let value = parameters["${_swiftLiteral(param.name)}"] '
         'as? String,',
       );
-      buffer.writeln('$indent   let date = appIntentsParseISO8601(value) {');
+      buffer.writeln('$indent   let date = DartDate.parse(value) {');
       buffer.writeln('$indent${_indent}intent.${param.name} = date');
       buffer.writeln('$indent}');
       return;

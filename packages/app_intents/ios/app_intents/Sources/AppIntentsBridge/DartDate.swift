@@ -16,7 +16,7 @@ public enum DartDate {
         }
 
         let formatter = ISO8601DateFormatter()
-        if text.range(of: #"T.*(Z|[+-]\d{2}:?\d{2})$"#, options: .regularExpression) == nil {
+        if text.range(of: #"T.*(Z|[+-]\d{2}:\d{2})$"#, options: .regularExpression) == nil {
             formatter.timeZone = .current
             formatter.formatOptions = [
                 .withFullDate, .withTime, .withDashSeparatorInDate, .withColonSeparatorInTime,

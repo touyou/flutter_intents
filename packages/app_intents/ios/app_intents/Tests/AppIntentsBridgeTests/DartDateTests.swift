@@ -18,6 +18,7 @@ struct DartDateTests {
     @Test("Reads a time with an offset")
     func offset() {
         #expect(seconds("2026-01-02T12:04:05+09:00") == 1_767_323_045)
+        #expect(seconds("2026-01-01T22:04:05-05:00") == 1_767_323_045)
     }
 
     @Test("Reads a time without an offset as local time")
@@ -28,6 +29,13 @@ struct DartDateTests {
             )
         )
         #expect(DartDate.parse("2026-01-02T03:04:05.000") == expected)
+        let precise = try #require(DartDate.parse("2026-01-02T03:04:05.250500"))
+        #expect(abs(precise.timeIntervalSince(expected) - 0.2505) < 0.0001)
+    }
+
+    @Test("Adds the fraction before 1970 too")
+    func beforeEpoch() throws {
+        #expect(abs(try #require(seconds("1969-12-31T23:59:59.250Z")) + 0.75) < 0.001)
     }
 
     @Test("Returns nil for anything else")

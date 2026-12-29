@@ -1,6 +1,6 @@
 ## Unreleased
 
-- iOS: a `DateTime` `@EntityProperty` is read from the entity's map. It used to be the time of the query, or `nil` when nullable, whatever the app sent. Write it with `toIso8601String()`, as `toJson` methods usually do. Regenerate your Swift; it needs the `AppIntentsBridge` from the same release.
+- iOS: a `DateTime` `@EntityProperty` is read from the entity's map. It used to be the time of the query, or `nil` when nullable, whatever the app sent. Write it with `toIso8601String()`, as `toJson` methods usually do. Donated intents (`donatable: true`) lost their `DateTime` parameters for the same reason and keep them now. Regenerate your Swift; it needs the `AppIntentsBridge` from the same release.
 - `@GenerableEntitySpec` classes as `@IntentParam` types (#200). Dart gets a `<class>FromMap` factory and the handler receives the class.
   - iOS (experimental, 27.3 SDK): `@AppEntity(.generable)` behind the new `--experimental=generable`. Every intent that takes one then needs iOS 27.3. Without the flag, a plain `TransientAppEntity`.
   - Android: an `@AppFunctionSerializable` data class with the property descriptions as KDoc.
