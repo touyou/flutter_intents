@@ -2,7 +2,6 @@ import '../generator/swift_generator.dart';
 import '../models/entity_info.dart';
 import '../models/enum_info.dart';
 import '../models/intent_info.dart';
-import '../models/union_info.dart';
 import 'app_schema_definition.dart';
 import 'app_schema_table.dart';
 
@@ -16,22 +15,24 @@ const _documentation =
 /// metadata. The rules here are what that step reports with Xcode 27.3. These
 /// are warnings, not errors, because Apple can change the requirements before
 /// [appSchemaTable] catches up.
-List<String> checkAppSchemas({
+List<String> checkAppSchemas(
+  SwiftGenerator generator, {
   List<IntentInfo> intents = const [],
   List<EntityInfo> entities = const [],
   List<EnumInfo> enums = const [],
 }) {
-  final types = _DeclaredTypes(entities, enums);
+  final types = _DeclaredTypes(generator, entities, enums);
   return [
     for (final info in entities)
       if (info.schema case final schema?)
         ?_check(info.className, schema, AppSchemaKind.entity, {
           for (final p in info.properties)
             if (p.role != EntityPropertyRole.id)
-              p.fieldName: _swift.dartTypeToSwiftType(p.dartType),
+              p.fieldName: generator.dartTypeToSwiftType(p.dartType),
         }),
     for (final info in intents)
-      if (info.schema case final schema?)
+      if (info.schema case final schema?
+          when info.implementation != IntentImplementationType.kotlin)
         ?_check(info.className, schema, AppSchemaKind.intent, {
           for (final p in info.parameters) p.fieldName: types.of(p),
         }, unsearchable: types.unsearchable(info)),
@@ -40,8 +41,6 @@ List<String> checkAppSchemas({
         ?_check(info.className, schema, AppSchemaKind.enumeration, const {}),
   ];
 }
-
-const _swift = SwiftGenerator();
 
 String? _check(
   String className,
@@ -66,10 +65,10 @@ String? _check(
     for (final MapEntry(key: name, value: type) in members.entries)
       if (declared[name] case final actual?) ...[
         if (!_matches(type, actual))
-          '"$name" is $actual, and the schema asks for $type',
+          '"$name" is $actual, and the schema asks for $type'
+              '${_support(kind, type)}',
       ] else
-        'missing "$name": $type'
-            '${_canGenerate(kind, type) ? '' : ' (not supported by this package)'}',
+        'missing "$name": $type${_support(kind, type)}',
     if (kind == AppSchemaKind.intent)
       for (final MapEntry(key: name, value: type) in declared.entries)
         if (!members.containsKey(name) && !type.endsWith('?'))
@@ -99,6 +98,9 @@ bool _matches(String expected, String actual) =>
         actual.startsWith('@AppEntity') &&
         expected.endsWith('?') == actual.endsWith('?');
 
+String _support(AppSchemaKind kind, String type) =>
+    _canGenerate(kind, type) ? '' : ' (not supported by this package)';
+
 bool _canGenerate(AppSchemaKind kind, String type) {
   final base = _withoutOptional(type);
   if (const {'String', 'Int', 'Double', 'Bool', 'Date'}.contains(base)) {
@@ -119,8 +121,11 @@ bool _canGenerate(AppSchemaKind kind, String type) {
 /// Writes a parameter's type the way Apple's schema pages do, so an entity or
 /// enum reads as the schema it adopts.
 class _DeclaredTypes {
-  _DeclaredTypes(List<EntityInfo> entities, List<EnumInfo> enums)
-    : _unsearchable = {
+  _DeclaredTypes(
+    this._generator,
+    List<EntityInfo> entities,
+    List<EnumInfo> enums,
+  ) : _unsearchable = {
         for (final e in entities)
           if (e.schema != null && !e.indexed && !e.valueQuery) e.className,
       },
@@ -129,6 +134,7 @@ class _DeclaredTypes {
         for (final e in enums) e.className: _name('@AppEnum', e.schema),
       };
 
+  final SwiftGenerator _generator;
   final Map<String, String> _names;
   final Set<String> _unsearchable;
 
@@ -138,27 +144,24 @@ class _DeclaredTypes {
       ...[
         p.entityType,
         p.entityCollectionType,
-        for (final c in p.unionInfo?.cases ?? const <UnionCaseInfo>[])
-          c.entityType,
+        if (p.unionInfo case final union? when !union.valueQuery)
+          for (final c in union.cases) c.entityType,
       ].nonNulls.where(_unsearchable.contains),
   };
 
   static String _name(String macro, String? schema) =>
       schema == null ? '$macro without a schema' : '$macro(schema: .$schema)';
 
-  String of(IntentParamInfo param) {
-    final type = switch (param) {
-      IntentParamInfo(fileType: _?) => 'IntentFile',
-      IntentParamInfo(unionInfo: _?) => '@UnionValue',
-      IntentParamInfo(entityCollectionType: final type?) =>
-        '[${_names[type] ?? type}]',
-      IntentParamInfo(entityType: final type?) => _names[type] ?? type,
-      IntentParamInfo(enumType: final type?) => _names[type] ?? type,
-      _ => switch (_withoutOptional(param.dartType)) {
-        'PersonName' => 'PersonNameComponents',
-        final type => _swift.dartTypeToSwiftType(type),
-      },
-    };
-    return param.isOptional ? '$type?' : type;
-  }
+  String of(IntentParamInfo param) => _generator
+      .parameterType(param)
+      .replaceAllMapped(
+        RegExp(r'EntityCollection<(\w+)>'),
+        (match) => '[${match[1]}]',
+      )
+      .replaceAllMapped(
+        RegExp(r'\w+'),
+        (match) => match[0] == param.unionInfo?.className
+            ? '@UnionValue'
+            : _names[match[0]] ?? match[0]!,
+      );
 }

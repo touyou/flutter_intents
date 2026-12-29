@@ -1886,8 +1886,8 @@ class RenameBoardIntentSpec extends IntentSpecBase {
 
 The field names are the schema's, not yours to choose. Each schema has a page in
 [Apple's documentation](https://developer.apple.com/documentation/appintents/app-schema-domains)
-that lists the properties or parameters it asks for. `generate_swift` compares
-your declaration with a copy of those lists and prints a warning that names what
+that lists the properties or parameters it asks for. With the `app-schema`
+feature on, `generate_swift` compares your declaration with a copy of those lists and prints a warning that names what
 is missing. Take it seriously: Swift compiles without the missing member, and the
 build stops only at its last step, when Xcode exports the App Intents metadata
 (`Missing required property 'title' from AppSchemaEntity 'video.movie'`).
@@ -1899,6 +1899,7 @@ build stops only at its last step, when Xcode exports the App Intents metadata
 - **Searchable entities**: an entity with a schema that an intent with a schema
   takes needs `indexed: true` or `valueQuery: true`, so Siri can find it by name.
   `enumerable: true` is not enough.
+- The cases of an enum or a union are not compared.
 - Many schemas ask for something this package cannot generate yet: a list of
   text or files, `AttributedString`, a person, an entity property that holds
   another entity, or an intent that returns a value. The warning says "not
@@ -2203,7 +2204,9 @@ routes: set it each time the screen comes to the front, and call
 `clearOnscreenEntity()` only when no other screen has set one since.
 
 - Only what can be seen is reported. For "share the selected ones" with selected
-  items scrolled away, report them yourself with `setOnscreenEntities`.
+  items scrolled away, report them yourself with `setOnscreenEntities`. That
+  replaces the whole list, so don't mix it with `OnscreenEntityRegion` on the same
+  screen.
 - Siri looks the entity up with its query, so the entity needs a query that can
   answer for that id.
 - An entity with a dual identifier (`@EntityStableId`) is not reported when the

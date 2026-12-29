@@ -1,6 +1,9 @@
+import 'package:app_intents_codegen/src/experimental/experimental_features.dart';
+import 'package:app_intents_codegen/src/generator/swift_generator.dart';
 import 'package:app_intents_codegen/src/models/entity_info.dart';
 import 'package:app_intents_codegen/src/models/enum_info.dart';
 import 'package:app_intents_codegen/src/models/intent_info.dart';
+import 'package:app_intents_codegen/src/models/union_info.dart';
 import 'package:app_intents_codegen/src/schema/app_schema_check.dart';
 import 'package:app_intents_codegen/src/schema/app_schema_definition.dart';
 import 'package:app_intents_codegen/src/schema/app_schema_table.dart';
@@ -48,13 +51,31 @@ IntentParamInfo _param(
   String type, {
   String? entityType,
   String? entityCollectionType,
+  String? enumType,
+  UnionInfo? unionInfo,
 }) => IntentParamInfo(
   fieldName: name,
   dartType: type,
   title: name,
-  isOptional: type.endsWith('?'),
+  isOptional: false,
   entityType: entityType,
   entityCollectionType: entityCollectionType,
+  enumType: enumType,
+  unionInfo: unionInfo,
+);
+
+List<String> _check({
+  List<IntentInfo> intents = const [],
+  List<EntityInfo> entities = const [],
+  List<EnumInfo> enums = const [],
+  Set<ExperimentalFeature> features = const {},
+}) => checkAppSchemas(
+  SwiftGenerator(
+    experimental: ExperimentalFeatures(masterEnabled: true, enabled: features),
+  ),
+  intents: intents,
+  entities: entities,
+  enums: enums,
 );
 
 void main() {
@@ -69,7 +90,7 @@ void main() {
 
   test('accepts a declaration with every member and more', () {
     expect(
-      checkAppSchemas(
+      _check(
         entities: [
           _entity(
             'mail.account',
@@ -87,7 +108,7 @@ void main() {
   });
 
   test('names each missing member and its type', () {
-    final [message] = checkAppSchemas(
+    final [message] = _check(
       entities: [
         _entity('mail.account', properties: {'name': 'String'}),
       ],
@@ -102,7 +123,7 @@ void main() {
   });
 
   test('says when the package cannot generate the member', () {
-    final [message] = checkAppSchemas(entities: [_entity('mail.message')]);
+    final [message] = _check(entities: [_entity('mail.message')]);
 
     expect(message, contains('missing "isRead": Bool\n'));
     expect(
@@ -113,7 +134,7 @@ void main() {
   });
 
   test('names a member of another type or optionality', () {
-    final [message] = checkAppSchemas(
+    final [message] = _check(
       entities: [
         _entity(
           'mail.account',
@@ -130,7 +151,7 @@ void main() {
   });
 
   test('rejects an unknown schema and the wrong annotation', () {
-    final messages = checkAppSchemas(
+    final messages = _check(
       entities: [_entity('mail.unknown'), _entity('mail.archiveMail')],
       enums: const [
         EnumInfo(
@@ -156,7 +177,7 @@ void main() {
       IntentParamInfo parameter, {
       List<IntentParamInfo> extra = const [],
       EntityInfo? entity,
-    }) => checkAppSchemas(
+    }) => _check(
       intents: [
         _intent('mail.archiveMail', [parameter, ...extra]),
       ],
@@ -201,17 +222,104 @@ void main() {
       );
     });
 
+    group('is compared by the types the generator writes', () {
+      const ink = EnumInfo(
+        className: 'Ink',
+        identifier: 'com.example.ink',
+        title: 'Ink',
+        schema: 'whiteboard.color',
+        cases: [],
+      );
+      List<String> updateItem(IntentParamInfo color) => _check(
+        intents: [
+          _intent('whiteboard.updateItem', [
+            _param('target', 'String', entityType: 'ItemEntity'),
+            color,
+            _param('label', 'String?'),
+          ]),
+        ],
+        entities: [_entity('whiteboard.item')],
+        enums: [ink],
+      ).where((m) => m.startsWith('ActIntent')).toList();
+
+      test('for an optional enum', () {
+        expect(updateItem(_param('color', 'Ink?', enumType: 'Ink')), isEmpty);
+        expect(
+          updateItem(_param('color', 'Ink', enumType: 'Ink')).single,
+          contains(
+            '"color" is @AppEnum(schema: .whiteboard.color), and the schema '
+            'asks for @AppEnum(schema: .whiteboard.color)?',
+          ),
+        );
+      });
+
+      test('for a type that needs another feature', () {
+        List<String> timer(Set<ExperimentalFeature> features) => _check(
+          intents: [
+            _intent('clock.createTimer', [
+              _param('duration', 'Duration'),
+              _param('label', 'String?'),
+            ]),
+          ],
+          features: features,
+        );
+
+        expect(timer({}).join(), isNot(contains('"duration"')));
+        expect(
+          timer({ExperimentalFeature.appSchema}).join(),
+          contains('"duration" is Measurement<UnitDuration>'),
+        );
+      });
+
+      test('for a union', () {
+        const item = UnionInfo(
+          className: 'AudioChoice',
+          identifier: 'com.example.audio',
+          title: 'Audio',
+          cases: [
+            UnionCaseInfo(dartClassName: 'Song', entityType: 'SongEntity'),
+          ],
+        );
+        expect(
+          _check(
+            intents: [
+              _intent('audio.playAudio', [
+                _param('audioEntity', 'AudioChoice', unionInfo: item),
+              ]),
+            ],
+          ).join(),
+          isNot(contains('"audioEntity"')),
+        );
+      });
+    });
+
+    test('is left alone when only Kotlin implements it', () {
+      expect(
+        _check(
+          intents: [
+            const IntentInfo(
+              className: 'ActIntent',
+              identifier: 'com.example.act',
+              title: 'Act',
+              implementation: IntentImplementationType.kotlin,
+              schema: 'whiteboard.updateBoard',
+              parameters: [],
+            ),
+          ],
+        ),
+        isEmpty,
+      );
+    });
+
     test('has to return a value when the schema does', () {
       expect(
-        checkAppSchemas(
-          intents: [_intent('journal.createEntry', const [])],
-        ).single,
+        _check(intents: [_intent('journal.createEntry', const [])]).single,
         contains('has to return a value'),
       );
     });
 
     test('needs its schema entities to be searchable', () {
-      List<String> check({required bool indexed}) => checkAppSchemas(
+      List<String> check({required bool indexed}) => _check(
         intents: [
           _intent('whiteboard.openBoard', [
             _param('target', 'String', entityType: 'BoardEntity'),

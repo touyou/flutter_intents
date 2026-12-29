@@ -172,8 +172,10 @@ class SwiftGenerator {
   }) {
     // File type parameters use IntentFile
     if (param.fileType != null) {
-      final isNullable = param.isOptional || param.dartType.endsWith('?');
-      final swiftType = isNullable ? 'IntentFile?' : 'IntentFile';
+      final swiftType = _swiftParameterType(
+        param,
+        nativeRichTypes: nativeRichTypes,
+      );
       final paramParts = <String>['title: "${param.title}"'];
       if (param.description != null) {
         paramParts.add('description: "${param.description}"');
@@ -184,11 +186,10 @@ class SwiftGenerator {
       return;
     }
 
-    // Use entity type, enum type, or map Dart type to Swift type
-    final swiftType =
-        param.entityType ??
-        param.enumType ??
-        _swiftParameterType(param, nativeRichTypes: nativeRichTypes);
+    final swiftType = _swiftParameterType(
+      param,
+      nativeRichTypes: nativeRichTypes,
+    );
 
     // Build @Parameter annotation
     final paramParts = <String>['title: "${param.title}"'];
@@ -199,6 +200,12 @@ class SwiftGenerator {
     buffer.writeln('${_indent}var ${param.fieldName}: $swiftType');
   }
 
+  /// The Swift type of [param] in the `#if APP_INTENTS_WWDC26` branch.
+  String parameterType(IntentParamInfo param) => _swiftParameterType(
+    param,
+    nativeRichTypes: experimental.isEnabled(ExperimentalFeature.richTypes),
+  );
+
   /// The Swift `@Parameter` type for [param], accounting for the rich-type
   /// fallbacks. See [_writeParameter] for the [nativeRichTypes] semantics.
   String _swiftParameterType(
@@ -206,6 +213,12 @@ class SwiftGenerator {
     required bool nativeRichTypes,
   }) {
     final nullable = param.dartType.endsWith('?');
+    if (param.fileType != null) {
+      return param.isOptional || nullable ? 'IntentFile?' : 'IntentFile';
+    }
+    if (param.entityType ?? param.enumType case final type?) {
+      return nullable ? '$type?' : type;
+    }
     if (_isDurationParam(param)) {
       final base = nativeRichTypes ? 'Duration' : 'Measurement<UnitDuration>';
       return nullable ? '$base?' : base;
@@ -302,19 +315,13 @@ class SwiftGenerator {
       return '${param.fieldName}${isNullable ? '?' : ''}._dartValues';
     }
 
-    // Entity types: use .id
-    if (param.entityType != null) {
-      return '${param.fieldName}.id';
-    }
-
-    // Enum types: use .rawValue
-    if (param.enumType != null) {
-      return '${param.fieldName}.rawValue';
-    }
+    final isNullable = param.dartType.endsWith('?');
+    final reference = '${param.fieldName}${isNullable ? '?' : ''}';
+    if (param.entityType != null) return '$reference.id';
+    if (param.enumType != null) return '$reference.rawValue';
 
     final isDate =
         param.dartType == 'DateTime' || param.dartType == 'DateTime?';
-    final isNullable = param.dartType.endsWith('?');
 
     if (isDate) {
       if (isNullable) {
@@ -1472,21 +1479,14 @@ class SwiftGenerator {
     final isNullable = param.dartType.endsWith('?');
     final isDate =
         param.dartType == 'DateTime' || param.dartType == 'DateTime?';
-    final isEntity = param.entityType != null;
-    final isEnum = param.enumType != null;
 
-    // Entity types: use .id for the URL value
-    if (isEntity) {
+    if (param.entityType != null || param.enumType != null) {
+      final name = param.fieldName;
+      final value = param.entityType != null ? 'id' : 'rawValue';
+      final append =
+          'queryItems.append(URLQueryItem(name: "$name", value: $name.$value))';
       buffer.writeln(
-        '$_indent${_indent}queryItems.append(URLQueryItem(name: "${param.fieldName}", value: ${param.fieldName}.id))',
-      );
-      return;
-    }
-
-    // Enum types: use .rawValue for the URL value
-    if (isEnum) {
-      buffer.writeln(
-        '$_indent${_indent}queryItems.append(URLQueryItem(name: "${param.fieldName}", value: ${param.fieldName}.rawValue))',
+        '$_indent$_indent${isNullable ? 'if let $name { $append }' : append}',
       );
       return;
     }
