@@ -1605,9 +1605,11 @@ to set.
 - `@IntentSpec(tool: true)` adds `extension <Intent>: ToolIntent {}` on iOS,
   macOS and visionOS 27.3 (not watchOS or tvOS). The struct itself is
   unchanged, so it keeps working as a normal intent everywhere. It needs the
-  FlutterBridge (background) mode, and it is rejected with `schema`: combining
-  a primary-domain schema with `ToolIntent` makes the build drop the target's
-  App Intents metadata. See
+  FlutterBridge (background) mode. With `schema` it works only for schemas that
+  Siri does not call itself (`books`, `browser`, `files`, `journal`,
+  `presentation`, `reader`, `spreadsheet`, `whiteboard` and `wordProcessor`);
+  others are rejected, because the build would drop the target's App Intents
+  metadata. See
   [Siri AI: tools and app skills](#siri-ai-tools-and-app-skills).
 - `@EntityProperty(description:)` moves its entity to iOS 27.3. See
   [Describing entity properties](#describing-entity-properties).

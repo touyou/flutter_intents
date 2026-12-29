@@ -1569,9 +1569,11 @@ Conditions**（Swift フラグ）に `APP_INTENTS_WWDC26` を追加します。�
 - `@IntentSpec(tool: true)` は、iOS / macOS / visionOS 27.3 で
   `extension <Intent>: ToolIntent {}` を足します（watchOS / tvOS は対象外）。構造体
   そのものは変わらないので、ほかの環境では普通の Intent として動きます。FlutterBridge
-  （バックグラウンド）モードが必要です。`schema` とは併用できません。主要ドメインの
-  スキーマと `ToolIntent` を組み合わせると、ターゲットの App Intents メタデータが
-  ビルドで落ちるためです。[Siri AI: ツールと app skills](#siri-ai-ツールと-app-skills)
+  （バックグラウンド）モードが必要です。`schema` と併用できるのは、Siri が自分では
+  呼ばないもの（`books` / `browser` / `files` / `journal` / `presentation` / `reader` /
+  `spreadsheet` / `whiteboard` / `wordProcessor`）だけです。ほかのスキーマと組み合わせると
+  ターゲットの App Intents メタデータがビルドで落ちるので、生成時のエラーになります。
+  [Siri AI: ツールと app skills](#siri-ai-ツールと-app-skills)
   も見てください。
 - `@EntityProperty(description:)` を付けると、そのエンティティは iOS 27.3 以降になります。
   [エンティティのプロパティの説明文](#エンティティのプロパティの説明文)を見てください。

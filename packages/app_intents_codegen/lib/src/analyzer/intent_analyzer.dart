@@ -27,6 +27,20 @@ class IntentAnalyzer {
   /// Creates a new [IntentAnalyzer].
   const IntentAnalyzer();
 
+  /// The App Schema domains that support Shortcuts but not Siri, which Apple's
+  /// documentation lists under "Shortcuts-specific domains".
+  static const _shortcutsOnlySchemaDomains = {
+    'books',
+    'browser',
+    'files',
+    'journal',
+    'presentation',
+    'reader',
+    'spreadsheet',
+    'whiteboard',
+    'wordProcessor',
+  };
+
   /// Checks if the given [element] has an @IntentSpec annotation.
   bool hasIntentSpecAnnotation(ClassElement element) {
     return _intentSpecChecker.hasAnnotationOfExact(element);
@@ -147,12 +161,15 @@ class IntentAnalyzer {
         element: element,
       );
     }
-    if (tool && schema != null) {
+    if (tool &&
+        schema != null &&
+        !_shortcutsOnlySchemaDomains.contains(schema.split('.').first)) {
       throw InvalidGenerationSourceError(
-        '@IntentSpec(tool: true) cannot be combined with "schema". ToolIntent '
-        'on a primary-domain schema intent is a build error that drops the '
-        "target's whole App Intents metadata, and Siri already handles schema "
-        'intents.',
+        '@IntentSpec(tool: true) cannot be combined with schema: "$schema". '
+        'Siri already calls intents with this schema, and ToolIntent on one is '
+        "a build error that drops the target's whole App Intents metadata. "
+        'Only schemas that Siri does not call can be tools: '
+        '${_shortcutsOnlySchemaDomains.join(', ')}.',
         element: element,
       );
     }
