@@ -160,9 +160,10 @@ void main() {
       expect(result, contains('if let v = params["title"] as? String {'));
       expect(result, contains('intent.title = v'));
       expect(result, contains('if let v = params["note"] as? String {'));
-      // DateTime fields decode via ISO8601DateFormatter.
-      expect(result, contains('if let s = params["dueDate"] as? String,'));
-      expect(result, contains('let d = ISO8601DateFormatter().date(from: s)'));
+      expect(
+        result,
+        contains('if let d = DartDate.parse(params["dueDate"]) {'),
+      );
       expect(result, contains('_ = try? await intent.donate()'));
     });
 

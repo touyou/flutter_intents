@@ -48,7 +48,12 @@ void main(List<String> args) {
     // #202: an entity card, on an entity that stays at iOS 17.
     snippet: SnippetInfo(
       title: '{name}',
-      rows: [SnippetRowInfo(label: 'Detail', value: '{detail}')],
+      rows: [
+        SnippetRowInfo(label: 'Detail', value: '{detail}'),
+        SnippetRowInfo(label: 'Price', value: '{price}'),
+        SnippetRowInfo(label: 'Stock', value: '{stock}'),
+        SnippetRowInfo(label: 'Restock', value: '{restock}'),
+      ],
     ),
     properties: [
       EntityPropertyInfo(
@@ -66,10 +71,31 @@ void main(List<String> args) {
         dartType: 'String',
         role: EntityPropertyRole.subtitle,
       ),
+      EntityPropertyInfo(
+        fieldName: 'price',
+        dartType: 'double',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Price',
+      ),
+      EntityPropertyInfo(
+        fieldName: 'stock',
+        dartType: 'int?',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Stock',
+      ),
+      EntityPropertyInfo(
+        fieldName: 'restock',
+        dartType: 'DateTime?',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Restock',
+      ),
     ],
   );
 
-  // Entity exercising already-merged #49 schema + #55 ownership + #50 indexingKey
+  // Entity exercising already-merged #49 schema + #55 ownership
   // (regression guard), again without cache-key features.
   const boardEntity = EntityInfo(
     className: 'BoardEntity',
@@ -115,7 +141,6 @@ void main(List<String> args) {
         role: EntityPropertyRole.none,
         exposeAsProperty: true, // #50 @Property
         propertyTitle: 'Body',
-        indexingKey: 'contentDescription',
       ),
     ],
   );
@@ -494,9 +519,16 @@ void main(List<String> args) {
         role: EntityPropertyRole.none,
         exposeAsProperty: true,
         propertyDescription: 'The full text of the guide',
+        indexingKey: 'contentDescription',
+      ),
+      EntityPropertyInfo(
+        fieldName: 'notes',
+        dartType: 'String?',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Notes',
         authenticationPolicy:
             IntentAuthenticationType.requiresLocalDeviceAuthentication,
-        indexingKey: 'contentDescription',
       ),
     ],
   );

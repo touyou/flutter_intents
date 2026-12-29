@@ -91,6 +91,7 @@ class EntityInfo {
   /// authentication.
   Iterable<EntityPropertyInfo> get snippetProperties => properties.where(
     (p) =>
+        p.role != EntityPropertyRole.id &&
         (p.role == EntityPropertyRole.title ||
             p.role == EntityPropertyRole.subtitle ||
             p.exposeAsProperty &&
@@ -178,8 +179,9 @@ class EntityInfo {
     (p) => p.exposeAsProperty && p.propertyDescription != null,
   );
 
-  /// Whether reading any exposed property needs authentication (27.3 SDK).
-  bool get hasAuthenticationPolicies => properties.any(requiresAuthentication);
+  /// Whether reading the entity needs authentication anywhere (27.3 SDK).
+  bool get hasAuthenticationPolicies =>
+      authenticationPolicy != null || properties.any(requiresAuthentication);
 
   /// Whether the system may read [property] only after authentication.
   bool requiresAuthentication(EntityPropertyInfo property) =>

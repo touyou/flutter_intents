@@ -1971,13 +1971,8 @@ class SwiftGenerator {
     final isDate =
         param.dartType == 'DateTime' || param.dartType == 'DateTime?';
     if (isDate) {
-      // Wire format is an ISO8601 string (see _paramValueExpression). Round-
-      // trip via ISO8601DateFormatter; silently skip on parse failure.
       buffer.writeln(
-        '${indent3}if let s = params["${param.fieldName}"] as? String,',
-      );
-      buffer.writeln(
-        '$indent3${_indent}let d = ISO8601DateFormatter().date(from: s) {',
+        '${indent3}if let d = DartDate.parse(params["${param.fieldName}"]) {',
       );
       buffer.writeln('$indent3${_indent}intent.${param.fieldName} = d');
       buffer.writeln('$indent3}');
@@ -3898,7 +3893,7 @@ class SwiftGenerator {
     buffer.writeln(
       nullable.isEmpty
           ? '${indent2}return ['
-          : '${indent2}var values: [String: any Sendable] = '
+          : '${indent2}var dartValues: [String: any Sendable] = '
                 '[${required.isEmpty ? ':]' : ''}',
     );
     for (final p in required) {
@@ -3910,12 +3905,12 @@ class SwiftGenerator {
     for (final p in nullable) {
       buffer.writeln('${indent2}if let ${p.fieldName} {');
       buffer.writeln(
-        '${indent3}values["${p.fieldName}"] = '
+        '${indent3}dartValues["${p.fieldName}"] = '
         '${_generableWireValue(p, p.fieldName)}',
       );
       buffer.writeln('$indent2}');
     }
-    if (nullable.isNotEmpty) buffer.writeln('${indent2}return values');
+    if (nullable.isNotEmpty) buffer.writeln('${indent2}return dartValues');
     buffer.writeln('$_indent}');
   }
 

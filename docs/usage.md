@@ -402,6 +402,10 @@ if #available(iOS 17.0, *) {
       return try await plugin.getSuggestedEntitiesAsync(entityIdentifier: entityIdentifier)
     }
 
+    // Only when you tell Siri what is on screen. See "Onscreen entity
+    // awareness" below.
+    registerOnscreenEntities()
+
     // Only when you declare @AppShortcutsProvider: lets the system fetch the
     // shortcut parameters now and after every entity cache write. Without it,
     // a phrase with an entity parameter never appears. See "Shortcuts with an
@@ -963,6 +967,10 @@ For a `{result.…}` intent the generated Dart returns the handler's value
 `toJson()`, or `null`) instead of discarding it. Handlers for every other
 intent are unaffected.
 
+Row labels are literal, so they localize through the String Catalog; values are
+interpolated per run. Anything richer than this layout belongs in the app
+itself — open it with `openAppWhenRun` instead.
+
 #### Cards for entities
 
 Siri also shows entities by themselves, for example to confirm which task you
@@ -994,10 +1002,6 @@ Placeholders name the entity's own fields: `@EntityTitle`, `@EntitySubtitle` and
 - Where Siri has room for a compact card only, it shows the title, subtitle and
   image instead.
 - Tapping the card opens the app.
-
-Row labels are literal, so they localize through the String Catalog; values are
-interpolated per run. Anything richer than this layout belongs in the app
-itself — open it with `openAppWhenRun` instead.
 
 #### Parameter Summary
 
@@ -1621,9 +1625,9 @@ to set.
   [Values Siri fills in](#values-siri-fills-in).
 - `@EntitySpec(snippet:)` adds a conformance on 27.3 and leaves the entity as it
   is. See [Cards for entities](#cards-for-entities).
-- An intent that takes a `video` entity, one with property descriptions (or a
-  union with one) or a generable one moves to the 27.3 branch with it, so it never names a type
-  newer than itself. Its App Shortcut goes behind `if #available(iOS 27.3, *)`.
+- An intent that takes a `video` entity, one with property descriptions or an
+  `authenticationPolicy` (or a union with one), or a generable one moves to the
+  27.3 branch with it, so it never names a type newer than itself. Its App Shortcut goes behind `if #available(iOS 27.3, *)`.
 
 ### Siri AI: tools and app skills
 
@@ -1651,6 +1655,17 @@ not know your app:
   as paying.
 - Don't add a tool just to look up your entities. Siri finds them itself through
   Spotlight (`indexed: true`) or `enumerable: true`.
+
+Xcode 27.3 has a tool that reads a built app and says which texts Siri will have
+trouble with, such as a parameter with no description:
+
+```bash
+flutter build ios --simulator
+xcrun sirimetadataanalyzer build/ios/iphonesimulator/Runner.app
+```
+
+Add `--language ja` to check a translation. It only reports, so it does not fail
+a CI job on its findings; `--format json` gives you something to test.
 
 #### Describing entity properties
 
@@ -1690,12 +1705,17 @@ final double balance;
 `@EntitySpec(authenticationPolicy:)` sets the least that every `@EntityProperty`
 of the entity asks for; a property can ask for more.
 
-- A build that cannot say so leaves the property out of what the system sees. That
-  is any build without `--experimental=authentication-policy`, the
-  `APP_INTENTS_WWDC26` flag or the 27.3 SDK. The value never appears without the
-  check.
-- The title, subtitle and image identify the entity and are always shown, so a
-  policy on one of them is a generation error. Keep private values out of them.
+- A build that lacks any one of `--experimental=authentication-policy`, the
+  `APP_INTENTS_WWDC26` flag and the 27.3 SDK cannot ask for authentication, so it
+  leaves the property out of what the system sees. The value never appears
+  without the check.
+- The id, title, subtitle and image identify the entity and are always there.
+  Keep private values out of them.
+- A policy on one of those is a generation error, and so is protecting a field
+  that has an `indexingKey`, `@EntityExportField` or `@EntityStableId`: Spotlight,
+  other apps and the identifier hold the value without any check.
+- The policy covers what the system reads from the entity. For what an intent
+  returns, set `@IntentSpec(authenticationPolicy:)` too.
 - Like a description, a policy moves the entity, and every intent that takes it,
   to iOS 27.3 in the builds that have it.
 
@@ -1740,7 +1760,8 @@ class SearchFlightsIntent extends IntentSpecBase {
 The handler receives a `FlightSearch`. The generated `flightSearchFromMap` builds
 it through the unnamed constructor, with one named argument per property. If the
 class and the intent are in different files, give the class's file a `part`
-directive too, and import it from the intent's file.
+directive too, and import it from the intent's file. The same goes for a nested
+class in a file of its own: import it from the file of the class that holds it.
 
 - Use it for values that exist only in the request. For something your app
   already stores, take an `@EntitySpec` entity, so Siri looks it up instead of
@@ -1817,6 +1838,7 @@ known vocabulary:
   title: 'Board',
   pluralTitle: 'Boards',
   schema: 'whiteboard.board',
+  indexed: true, // see "Searchable entities" below
 )
 class BoardEntitySpec extends EntitySpecBase<Board> {
   @EntityId()
@@ -1863,11 +1885,17 @@ is missing. Take it seriously: Swift compiles without the missing member, and th
 build stops only at its last step, when Xcode exports the App Intents metadata
 (`Missing required property 'title' from AppSchemaEntity 'video.movie'`).
 
+- **Every member counts, optional ones too.** An optional property may be empty,
+  but it has to be declared, and it has to be nullable exactly where the schema's
+  is. An entity may add properties of its own; an intent may add only optional
+  parameters.
+- **Searchable entities**: an entity with a schema that an intent with a schema
+  takes needs `indexed: true` or `valueQuery: true`, so Siri can find it by name.
+  `enumerable: true` is not enough.
 - Many schemas ask for something this package cannot generate yet: a list of
   text or files, `AttributedString`, a person, an entity property that holds
-  another entity, an intent that returns a value, or one that conforms to
-  `OpenIntent` or `DeleteIntent`. The warning says "not supported by this
-  package" for those. Leave `schema:` off until then; the intent still works in
+  another entity, or an intent that returns a value. The warning says "not
+  supported by this package" for those. Leave `schema:` off until then; the intent still works in
   Shortcuts.
 - `AppSchemas.<domain>.<schema>` names the common ones in `messages`, `mail`,
   `photos`, `system` and `video`, and any `'domain.schema'` string works. Being
@@ -2143,21 +2171,9 @@ if #available(iOS 17.0, *) {
 }
 ```
 
-**A screen about one entity**: set it when the screen opens.
-
-```dart
-await AppIntents().setOnscreenEntity(
-  'com.example.app.TaskEntity', task.id, title: task.title,
-);
-// when leaving the screen:
-await AppIntents().clearOnscreenEntity();
-```
-
-This puts the entity on an `NSUserActivity`, on the view controller that shows
-Flutter.
-
-**A list or grid**: wrap each item, and the package reports what is visible and
-where, also while someone scrolls.
+Then wrap what shows an entity: each item of a list or grid, or the whole body of
+a screen about one entity. The package reports what is visible and where, also
+while someone scrolls or changes screens.
 
 ```dart
 OnscreenEntityRegion(
@@ -2174,6 +2190,13 @@ with custom drawing,
 If you track positions yourself, call `AppIntents().setOnscreenEntities([...])`
 instead of using the widget.
 
+`AppIntents().setOnscreenEntity(type, id, title:)` puts one entity on an
+`NSUserActivity` instead. It works from iOS 18.2, but does not follow your
+routes: set it each time the screen comes to the front, and call
+`clearOnscreenEntity()` only when no other screen has set one since.
+
+- Only what can be seen is reported. For "share the selected ones" with selected
+  items scrolled away, report them yourself with `setOnscreenEntities`.
 - Siri looks the entity up with its query, so the entity needs a query that can
   answer for that id.
 - An entity with a dual identifier (`@EntityStableId`) is not reported when the

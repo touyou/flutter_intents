@@ -222,39 +222,24 @@ class _TaskListPageState extends State<TaskListPage> {
 }
 
 /// A screen about one task: "this" means the whole screen.
-class TaskDetailPage extends StatefulWidget {
+class TaskDetailPage extends StatelessWidget {
   const TaskDetailPage({super.key, required this.task});
 
   final Task task;
 
   @override
-  State<TaskDetailPage> createState() => _TaskDetailPageState();
-}
-
-class _TaskDetailPageState extends State<TaskDetailPage> {
-  @override
-  void initState() {
-    super.initState();
-    AppIntents().setOnscreenEntity(
-      taskEntityIdentifier,
-      widget.task.id,
-      title: widget.task.title,
-    );
-  }
-
-  @override
-  void dispose() {
-    AppIntents().clearOnscreenEntity();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.task.title)),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Text(widget.task.description ?? 'No description'),
+      appBar: AppBar(title: Text(task.title)),
+      body: OnscreenEntityRegion(
+        entityIdentifier: taskEntityIdentifier,
+        entityId: task.id,
+        child: SizedBox.expand(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(task.description ?? 'No description'),
+          ),
+        ),
       ),
     );
   }

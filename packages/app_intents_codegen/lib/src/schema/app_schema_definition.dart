@@ -32,7 +32,8 @@ class AppSchemaDefinition {
   /// Property (entity) or parameter (intent) names with their Swift types.
   final Map<String, String> members;
 
-  /// The protocols the type conforms to besides `AppEntity` or `AppIntent`.
+  /// The protocols an entity has to conform to besides `AppEntity`. Empty for
+  /// an intent, whose macro adds them (`OpenIntent`, `DeleteIntent`, …).
   final List<String> protocols;
 
   /// Whether the intent's `perform()` returns a value.

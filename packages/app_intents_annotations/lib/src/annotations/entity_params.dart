@@ -61,7 +61,8 @@ class EntityDefaultQuery {
 ///   `@Property` wrapper has no `init(wrappedValue:)`.
 /// - The field is a `String`, `int`, `double`, `bool` or `DateTime`. In the map
 ///   your query handler or cache returns, write a `DateTime` with
-///   `toIso8601String()`.
+///   `toUtc().toIso8601String()`: without `toUtc()` a local time names no zone,
+///   and a cached one changes when the device moves to another.
 /// - [description]: what the property holds, for Siri AI (27.3 SDK).
 class EntityProperty {
   /// An optional human-readable title for the property.
@@ -87,6 +88,11 @@ class EntityProperty {
   /// experimental feature or the 27.3 SDK, does not expose the property to the
   /// system at all, so the value is never shown without the check. With it, the
   /// entity and every intent that takes it need iOS 27.3, as with [description].
+  ///
+  /// It covers what Siri and Shortcuts read from the entity, not what your
+  /// intent returns: protect that with the intent's own `authenticationPolicy`.
+  /// Together with [indexingKey], `@EntityExportField` or `@EntityStableId`, which
+  /// share the value without a check, it is a generation error.
   final IntentAuthentication? authenticationPolicy;
 
   const EntityProperty({

@@ -50,6 +50,9 @@ enum AppSchemaDomain {
   /// `clock` — alarms, timers, world clocks.
   clock('clock'),
 
+  /// `files` — files and folders.
+  files('files'),
+
   /// `imageGeneration` — image generation (e.g. Image Playground).
   imageGeneration('imageGeneration'),
 
@@ -73,6 +76,9 @@ enum AppSchemaDomain {
 
   /// `photos` — photo and video libraries.
   photos('photos'),
+
+  /// `presentation` — slide decks.
+  presentation('presentation'),
 
   /// `reader` — long-form reading.
   reader('reader'),

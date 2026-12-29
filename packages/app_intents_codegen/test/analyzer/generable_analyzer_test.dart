@@ -32,6 +32,18 @@ Future<GenerableInfo?> _analyze(
       late final List<Loop>? next;
     }
 
+    @GenerableEntitySpec(title: 'Ping')
+    class Ping {
+      @EntityProperty(description: 'x')
+      late final Pong? pong;
+    }
+
+    @GenerableEntitySpec(title: 'Pong')
+    class Pong {
+      @EntityProperty(description: 'x')
+      late final Ping? ping;
+    }
+
     @GenerableEntitySpec($annotation)
     class FlightSearch {
       $fields
@@ -145,6 +157,21 @@ void main() {
         _analyze("@EntityProperty(description: 'x') late final Loop v;"),
         _throwsMessage('puts `Loop` inside itself'),
       );
+      expect(
+        _analyze("@EntityProperty(description: 'x') late final Ping v;"),
+        _throwsMessage('inside itself'),
+      );
+    });
+
+    test('rejects authenticationPolicy', () {
+      expect(
+        _analyze(
+          "@EntityProperty(description: 'x', authenticationPolicy: "
+          'IntentAuthentication.requiresAuthentication) '
+          'late final String origin;',
+        ),
+        _throwsMessage('authenticationPolicy'),
+      );
     });
 
     test('rejects a type Siri cannot fill in', () {
@@ -187,7 +214,10 @@ void main() {
   });
 
   group('IntentAnalyzer with a generable parameter', () {
-    Future<Object?> analyzeIntent(String extra) async {
+    Future<Object?> analyzeIntent(
+      String extra, {
+      String type = 'FlightSearch',
+    }) async {
       final library = await resolveSource('''
         import 'package:app_intents_annotations/app_intents_annotations.dart';
 
@@ -204,7 +234,7 @@ void main() {
         )
         class SearchFlightsIntent extends IntentSpecBase {
           @IntentParam(title: 'Search')
-          late final FlightSearch search;
+          late final $type search;
         }
       ''');
       return IntentAnalyzer()
@@ -217,6 +247,13 @@ void main() {
 
     test('resolves the class from the parameter type', () async {
       expect(await analyzeIntent(''), 'FlightSearch');
+    });
+
+    test('rejects a list of generable entities', () {
+      expect(
+        analyzeIntent('', type: 'List<FlightSearch>'),
+        _throwsMessage('wrap it in a @GenerableEntitySpec class'),
+      );
     });
 
     test('rejects the modes that cannot carry it', () {

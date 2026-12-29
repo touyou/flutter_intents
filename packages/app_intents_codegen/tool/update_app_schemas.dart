@@ -61,12 +61,13 @@ String _entry(String key, String kind, Map<String, dynamic> page) {
       ).allMatches(listing))
         match[1]!: '@UnionValue',
   };
-  final protocols =
-      RegExp(
-        r'^struct \w+: ([^{]+)\{',
-        multiLine: true,
-      ).firstMatch(listing)?[1]?.split(',').map((p) => p.trim()) ??
-      const <String>[];
+  final protocols = kind != 'entity'
+      ? const <String>[]
+      : RegExp(
+              r'^struct \w+: ([^{]+)\{',
+              multiLine: true,
+            ).firstMatch(listing)?[1]?.split(',').map((p) => p.trim()) ??
+            const <String>[];
   final returnsValue = listing.contains('ReturnsValue<');
   final deprecated = (page['metadata']['platforms'] as List).any(
     (p) => p['name'] == 'iOS' && p['deprecatedAt'] != null,

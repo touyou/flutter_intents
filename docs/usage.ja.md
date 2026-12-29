@@ -385,6 +385,9 @@ if #available(iOS 17.0, *) {
       return try await plugin.getSuggestedEntitiesAsync(entityIdentifier: entityIdentifier)
     }
 
+    // 画面のエンティティを Siri に伝える場合のみ（後述「オンスクリーン認識」参照）。
+    registerOnscreenEntities()
+
     // @AppShortcutsProvider を宣言している場合のみ。ショートカットのパラメータを
     // 今すぐ、そしてエンティティキャッシュへの書き込みのたびに取得させる。これがないと
     // エンティティパラメータを含むフレーズは表示されない（後述「エンティティパラメータを
@@ -938,6 +941,10 @@ FlutterBridge を呼ぶ場合だけです。URL scheme / foreground の Intent �
 `intentResultPayload`（`Map` / `toJson()` を持つ値 / `null` を受け付ける）に通して返します。
 他の Intent のハンドラは従来どおりです。
 
+行ラベルはリテラルなので String Catalog でローカライズされます。値は実行ごとに補間される
+ため対象外です。このレイアウトを超える表現が要る場合は `openAppWhenRun` でアプリ本体を
+開いてください。
+
 #### エンティティのカード
 
 Siri は、どのタスクのことかを確かめるときなど、エンティティだけを見せることもあります。
@@ -968,10 +975,6 @@ Intent は実行されていないので、`{result.key}` は使えません。
   ことがあります。外で見えてよいものだけを入れてください。
 - 小さいカードしか置けない場所では、タイトル・サブタイトル・画像が出ます。
 - カードをタップするとアプリが開きます。
-
-行ラベルはリテラルなので String Catalog でローカライズされます。値は実行ごとに補間される
-ため対象外です。このレイアウトを超える表現が要る場合は `openAppWhenRun` でアプリ本体を
-開いてください。
 
 #### Parameter Summary
 
@@ -1585,7 +1588,7 @@ Conditions**（Swift フラグ）に `APP_INTENTS_WWDC26` を追加します。�
   [Siri が値を埋める型](#siri-が値を埋める型)を見てください。
 - `@EntitySpec(snippet:)` は 27.3 で準拠を 1 つ足すだけで、エンティティそのものは
   変わりません。[エンティティのカード](#エンティティのカード)を見てください。
-- `video` のエンティティ、説明文の付いたエンティティ（またはそれらを含む union）、generable
+- `video` のエンティティ、説明文や認証の指定の付いたエンティティ（またはそれらを含む union）、generable
   エンティティを受け取る Intent は、一緒に 27.3 の分岐へ移ります。その App Shortcut は
   `if #available(iOS 27.3, *)` で囲まれます。
 
@@ -1613,6 +1616,17 @@ Siri は文章を手がかりにツールを選び、値を埋めます。アプ
   本人が始めるべき操作はツールにしない。
 - 自分のエンティティを探すだけのツールは作らない。Siri は Spotlight（`indexed: true`）や
   `enumerable: true` から自分で探します。
+
+Xcode 27.3 には、ビルドしたアプリを読んで、説明のないパラメータのように Siri が迷う文章を
+教えてくれるツールがあります:
+
+```bash
+flutter build ios --simulator
+xcrun sirimetadataanalyzer build/ios/iphonesimulator/Runner.app
+```
+
+`--language ja` を付けると翻訳した文章を調べます。知らせるだけで、指摘があっても CI は
+失敗しません。`--format json` の出力を使えば自分で判定できます。
 
 #### エンティティのプロパティの説明文
 
@@ -1654,8 +1668,13 @@ final double balance;
 - この指定を出せないビルドでは、守りたいプロパティはシステムから見えなくなります。
   `--experimental=authentication-policy`、`APP_INTENTS_WWDC26`、27.3 SDK のどれかが無い
   ビルドのことです。確認なしで表に出ることはありません。
-- タイトル・サブタイトル・画像はエンティティを見分けるためのもので、いつも表示されます。
-  これらに付けると生成時のエラーになります。人に見せたくない値は入れないでください。
+- id・タイトル・サブタイトル・画像はエンティティを見分けるためのもので、いつも渡されます。
+  人に見せたくない値は入れないでください。
+- これらに指定を付けると生成時のエラーになります。`indexingKey` / `@EntityExportField` /
+  `@EntityStableId` を付けたフィールドを守ろうとしたときも同じです。Spotlight やほかのアプリ、
+  識別子には、確認なしで値が渡るためです。
+- この指定が効くのは、システムがエンティティから読む値です。Intent が返す値は
+  `@IntentSpec(authenticationPolicy:)` でも守ってください。
 - 説明文と同じように、この指定が入ったビルドでは、エンティティと、それを受け取る Intent は
   iOS 27.3 以降だけのものになります。
 
@@ -1700,7 +1719,8 @@ class SearchFlightsIntent extends IntentSpecBase {
 ハンドラーには `FlightSearch` が届きます。生成される `flightSearchFromMap` が、名前なし
 コンストラクターにプロパティごとの名前付き引数を渡して組み立てます。クラスと Intent を
 別のファイルに置くときは、クラスのファイルにも `part` を書き、Intent のファイルから
-import してください。
+import してください。入れ子のクラスを別のファイルに置くときも同じで、それを持つクラスの
+ファイルから import します。
 
 - 依頼の中にしかない値に使います。アプリがすでに持っているものは `@EntitySpec` の
   エンティティで受け取ると、Siri が値を作らずに探してくれます。
@@ -1773,6 +1793,7 @@ and finish by reading the plan back.
   title: 'Board',
   pluralTitle: 'Boards',
   schema: 'whiteboard.board',
+  indexed: true, // 下の「検索できるエンティティ」を参照
 )
 class BoardEntitySpec extends EntitySpecBase<Board> {
   @EntityId()
@@ -1819,9 +1840,15 @@ class RenameBoardIntentSpec extends IntentSpecBase {
 メタデータを書き出すところで初めて止まるので、警告が出たら直してください
 （`Missing required property 'title' from AppSchemaEntity 'video.movie'`）。
 
+- **省略できる項目も含めて、全部を宣言します。** 値は空でもかまいませんが、宣言は必要で、
+  null を許すかどうかもスキーマと同じにします。エンティティには独自のプロパティを足せます。
+  Intent に足せるのは、省略できるパラメータだけです。
+- **検索できるエンティティ**: スキーマつきの Intent が受け取る、スキーマつきのエンティティには、
+  Siri が名前で探せるように `indexed: true` か `valueQuery: true` が必要です。
+  `enumerable: true` だけでは足りません。
 - このパッケージがまだ生成できないものを求めるスキーマも多くあります。文字やファイルの
-  リスト、`AttributedString`、人物、ほかのエンティティを持つプロパティ、値を返す Intent、
-  `OpenIntent` や `DeleteIntent` に適合する Intent などです。警告に「not supported by this package」と出たら、対応するまで `schema:` を
+  リスト、`AttributedString`、人物、ほかのエンティティを持つプロパティ、値を返す Intent
+  などです。警告に「not supported by this package」と出たら、対応するまで `schema:` を
   外してください。Intent はショートカットでそのまま使えます。
 - `AppSchemas.<domain>.<schema>` には `messages` / `mail` / `photos` / `system` / `video` の
   主なものがあり、ほかも `'domain.schema'` の文字列で渡せます。カタログにあるのは名前が
@@ -2075,20 +2102,9 @@ if #available(iOS 17.0, *) {
 }
 ```
 
-**1 つのエンティティの画面**: 画面を開いたときに伝えます。
-
-```dart
-await AppIntents().setOnscreenEntity(
-  'com.example.app.TaskEntity', task.id, title: task.title,
-);
-// 画面を離れるとき:
-await AppIntents().clearOnscreenEntity();
-```
-
-エンティティを `NSUserActivity` に載せ、Flutter を表示しているビューコントローラに付けます。
-
-**リストやグリッド**: 項目を 1 つずつ包みます。見えている項目とその位置を、スクロール中も
-パッケージが伝えます。
+そのうえで、エンティティを見せている部分を包みます。リストやグリッドなら項目を 1 つずつ、
+1 つのエンティティの画面なら本文全体です。見えているものとその位置を、スクロール中や画面が
+変わったときもパッケージが伝えます。
 
 ```dart
 OnscreenEntityRegion(
@@ -2104,6 +2120,13 @@ Flutter は全体を 1 つのビューに描くので、独自に描画するビ
 を使います。位置を自分で管理しているなら、ウィジェットの代わりに
 `AppIntents().setOnscreenEntities([...])` を呼びます。
 
+`AppIntents().setOnscreenEntity(type, id, title:)` は、1 つのエンティティを
+`NSUserActivity` に載せます。iOS 18.2 から使えますが、画面の移動には追従しません。その画面が
+前に出るたびに呼び、`clearOnscreenEntity()` は、あとから別の画面が設定していないときだけ
+呼びます。
+
+- 伝わるのは見えているものだけです。選択した項目がスクロールで隠れていても「選んだものを
+  共有して」に答えたいときは、`setOnscreenEntities` で自分で伝えます。
 - Siri はエンティティをクエリで引くので、その id に答えられるクエリが必要です。
 - 二重の識別子（`@EntityStableId`）を持つエンティティは、`donation` を有効にすると伝わりません。
 - Siri が「これ」を解決することは、まだ実機で確かめていません。

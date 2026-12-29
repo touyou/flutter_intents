@@ -202,8 +202,8 @@ class EntitySpec {
   /// with its own [EntityProperty.authenticationPolicy], which also says what
   /// happens in a build that cannot express it.
   ///
-  /// The title, subtitle and image identify the entity and are always shown, so
-  /// keep anything private out of them.
+  /// The id, title, subtitle and image identify the entity and are always
+  /// there, so keep anything private out of them.
   final IntentAuthentication? authenticationPolicy;
 
   /// **Experimental (27.3 SDK).** The card Siri shows for one entity, in place
