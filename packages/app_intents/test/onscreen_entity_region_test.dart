@@ -1,6 +1,5 @@
 import 'package:app_intents/app_intents.dart';
 import 'package:app_intents/app_intents_method_channel.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
