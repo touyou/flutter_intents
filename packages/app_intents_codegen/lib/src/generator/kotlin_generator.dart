@@ -318,11 +318,11 @@ class KotlinGenerator {
       final optionalTag = param.isOptional ? ' (optional)' : '';
       if (param.description != null) {
         buffer.writeln(
-          '$prefix * @param ${param.fieldName} ${param.description}$optionalTag',
+          '$prefix * @param ${param.fieldName} ${_kdocText(param.description!)}$optionalTag',
         );
       } else {
         buffer.writeln(
-          '$prefix * @param ${param.fieldName} ${param.title}$optionalTag',
+          '$prefix * @param ${param.fieldName} ${_kdocText(param.title)}$optionalTag',
         );
       }
     }
@@ -430,7 +430,7 @@ class KotlinGenerator {
         if (cases != null) '(one of: ${cases.join(', ')})',
       ].join(' ');
       final type = _generableKotlinType(p);
-      buffer.writeln('$_indent/** $description */');
+      buffer.writeln('$_indent/** ${_kdocText(description)} */');
       buffer.writeln(
         '${_indent}val ${p.fieldName}: ${p.isNullable ? '$type? = null' : type},',
       );
@@ -524,7 +524,7 @@ class KotlinGenerator {
   /// The property's own description, or one derived from its role.
   String _propertyDescription(EntityPropertyInfo prop) {
     if (prop.propertyDescription case final description?) {
-      return description.replaceAll('\n', ' ');
+      return _kdocText(description.replaceAll('\n', ' '));
     }
     switch (prop.role) {
       case EntityPropertyRole.id:
@@ -546,7 +546,7 @@ class KotlinGenerator {
   void _generateEnumBody(StringBuffer buffer, EnumInfo info) {
     // KDoc comment
     buffer.writeln('/**');
-    buffer.writeln(' * ${info.title}');
+    buffer.writeln(' * ${_kdocText(info.title)}');
     buffer.writeln(' */');
 
     buffer.writeln('enum class ${info.className}(val value: String) {');
@@ -555,7 +555,7 @@ class KotlinGenerator {
       final c = info.cases[i];
       final separator = i < info.cases.length - 1 ? ',' : ';';
       final kotlinName = _toUpperSnakeCase(c.name);
-      buffer.writeln('$_indent/** ${c.displayTitle} */');
+      buffer.writeln('$_indent/** ${_kdocText(c.displayTitle)} */');
       buffer.writeln('$_indent$kotlinName("${c.name}")$separator');
     }
     buffer.writeln();
@@ -885,6 +885,13 @@ class KotlinGenerator {
 
   /// Formats text for KDoc comments, handling multiline descriptions.
   String _formatKdocLines(String text, String prefix) {
-    return text.split('\n').map((line) => '$prefix * $line').join('\n');
+    return _kdocText(
+      text,
+    ).split('\n').map((line) => '$prefix * $line').join('\n');
   }
+
+  /// Keeps `/*` and `*/` in [text], such as in `image/*`, from opening or
+  /// closing a comment. Kotlin comments nest.
+  String _kdocText(String text) =>
+      text.replaceAll('/*', '/ *').replaceAll('*/', '* /');
 }
