@@ -1745,37 +1745,72 @@ only, not in the Simulator. Details:
 ### App Schema (#49) — using the catalog
 
 Pass a schema so Siri/Apple Intelligence understands your entity/intent in a
-known vocabulary. The library ships a typed catalog so you don't hand-write
-magic strings:
+known vocabulary:
 
 ```dart
-import 'package:app_intents_annotations/app_intents_annotations.dart';
-
 @EntitySpec(
-  identifier: 'com.example.app.MessageEntity',
-  title: 'Message',
-  pluralTitle: 'Messages',
-  schema: AppSchemas.messages.message, // == 'messages.message'
+  identifier: 'com.example.app.BoardEntity',
+  title: 'Board',
+  pluralTitle: 'Boards',
+  schema: 'whiteboard.board',
 )
-class MessageEntitySpec extends EntitySpecBase<Message> { /* ... */ }
+class BoardEntitySpec extends EntitySpecBase<Board> {
+  @EntityId()
+  final String id;
+
+  @EntityTitle()
+  final String title;
+
+  @EntityProperty(title: 'Created')
+  final DateTime creationDate;
+
+  @EntityProperty(title: 'Modified')
+  final DateTime lastModificationDate;
+
+  BoardEntitySpec({
+    required this.id,
+    required this.title,
+    required this.creationDate,
+    required this.lastModificationDate,
+  });
+}
 
 @IntentSpec(
-  identifier: 'com.example.app.sendMessage',
-  title: 'Send Message',
-  schema: AppSchemas.messages.sendMessage,
+  identifier: 'com.example.app.renameBoard',
+  title: 'Rename Board',
+  schema: 'whiteboard.updateBoard',
 )
-class SendMessageIntentSpec extends IntentSpecBase { /* ... */ }
+class RenameBoardIntentSpec extends IntentSpecBase {
+  @IntentParam(title: 'Board', entityType: 'BoardEntitySpec')
+  final String target;
+
+  @IntentParam(title: 'Title', isOptional: true)
+  final String? title;
+
+  RenameBoardIntentSpec({required this.target, this.title});
+}
 ```
 
-- `AppSchemaDomain` enumerates the known iOS 27 domains (`messages`, `mail`,
-  `photos`, `calendar`, `maps`, `imageGeneration`, `visualIntelligence`, …).
-- `AppSchemas.<domain>.<schema>` exposes verified identifiers (currently
-  `messages`, `mail`, `photos`, `system`, `video`; more added over time).
-  `video` (iOS / tvOS / visionOS 27.3) is compiled only against a 27.3 SDK;
-  see [Features that need the 27.3 SDK](#features-that-need-the-273-sdk).
-- The catalog is **not exhaustive** — the system matches by raw string, so any
-  `'domain.schema'` value works. For a schema the catalog doesn't name yet:
-  `schema: AppSchemas.of(AppSchemaDomain.calendar, 'event')` → `'calendar.event'`.
+The field names are the schema's, not yours to choose. Each schema has a page in
+[Apple's documentation](https://developer.apple.com/documentation/appintents/app-schema-domains)
+that lists the properties or parameters it asks for. `generate_swift` compares
+your declaration with a copy of those lists and prints a warning that names what
+is missing. Take it seriously: Swift compiles without the missing member, and the
+build stops only at its last step, when Xcode exports the App Intents metadata
+(`Missing required property 'title' from AppSchemaEntity 'video.movie'`).
+
+- Many schemas ask for something this package cannot generate yet: a list of
+  text or files, `AttributedString`, a person, an entity property that holds
+  another entity, an intent that returns a value, or one that conforms to
+  `OpenIntent` or `DeleteIntent`. The warning says "not supported by this
+  package" for those. Leave `schema:` off until then; the intent still works in
+  Shortcuts.
+- `AppSchemas.<domain>.<schema>` names the common ones in `messages`, `mail`,
+  `photos`, `system` and `video`, and any `'domain.schema'` string works. Being
+  in the catalog says that the name is right, not that the schema can be
+  satisfied today: `messages.message` and most of `video` cannot.
+- `video` (iOS / tvOS / visionOS 27.3) is compiled only against a 27.3 SDK; see
+  [Features that need the 27.3 SDK](#features-that-need-the-273-sdk).
 
 #### iOS 17 → iOS 27 schema renames
 
@@ -1786,15 +1821,6 @@ the older identifier yourself.
 | iOS 17 raw string | iOS 27 catalog accessor                |
 |-------------------|----------------------------------------|
 | `system.search`   | `AppSchemas.system.searchInApp`        |
-
-```dart
-@IntentSpec(
-  identifier: 'com.example.app.search',
-  title: 'Search',
-  schema: AppSchemas.system.searchInApp, // == 'system.searchInApp' (iOS 27)
-)
-class SearchInAppIntentSpec extends IntentSpecBase { /* ... */ }
-```
 
 ### Cross-app entity export (#54)
 
