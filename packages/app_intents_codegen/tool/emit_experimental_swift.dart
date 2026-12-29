@@ -45,6 +45,11 @@ void main(List<String> args) {
     importable: true, // #129 — exporting: + importing: in one representation
     syncable: true, // #55 SyncableEntity
     relevantEntities: true, // #55 RelevantEntities donator
+    // #202: an entity card, on an entity that stays at iOS 17.
+    snippet: SnippetInfo(
+      title: '{name}',
+      rows: [SnippetRowInfo(label: 'Detail', value: '{detail}')],
+    ),
     properties: [
       EntityPropertyInfo(
         fieldName: 'id',
@@ -469,6 +474,12 @@ void main(List<String> args) {
     identifier: 'com.example.app.GuideEntity',
     title: 'Guide',
     pluralTitle: 'Guides',
+    // #202: an entity card, on an entity that itself moves to 27.3.
+    snippet: SnippetInfo(
+      title: '{name}',
+      subtitle: '{text}',
+      systemImageName: 'book',
+    ),
     properties: [
       EntityPropertyInfo(
         fieldName: 'id',

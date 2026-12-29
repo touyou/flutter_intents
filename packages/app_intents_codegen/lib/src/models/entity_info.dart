@@ -1,3 +1,5 @@
+import 'snippet_info.dart';
+
 /// Represents analyzed information about an entity specification.
 class EntityInfo {
   /// The class name of the entity specification.
@@ -83,11 +85,31 @@ class EntityInfo {
   /// `register<Entity>RelevantEntitiesDonator()` function (`#if`-gated).
   final bool relevantEntities;
 
+  /// The properties an `@EntitySpec(snippet:)` placeholder can name: stored in
+  /// the Swift struct and readable as text.
+  Iterable<EntityPropertyInfo> get snippetProperties => properties.where(
+    (p) =>
+        (p.role == EntityPropertyRole.title ||
+            p.role == EntityPropertyRole.subtitle ||
+            p.exposeAsProperty) &&
+        const {
+          'String',
+          'int',
+          'double',
+          'DateTime',
+        }.contains(p.dartType.replaceAll('?', '')),
+  );
+
   /// The maximum number of entities `suggestedEntities()` returns (#151), or
   /// null for no cap. When set, `allEntities()` and `reindexAllEntities` read
   /// the full list through a separate `completeEntities()` helper instead of
   /// going through `suggestedEntities()`.
   final int? suggestedLimit;
+
+  /// The card shown for one entity (27.3 SDK). When set and the
+  /// `entity-snippet` feature is enabled, the Swift output adds a
+  /// `SnippetRepresentableEntity` conformance.
+  final SnippetInfo? snippet;
 
   const EntityInfo({
     required this.className,
@@ -110,6 +132,7 @@ class EntityInfo {
     this.syncable = false,
     this.relevantEntities = false,
     this.suggestedLimit,
+    this.snippet,
   });
 
   /// Whether any property is exposed as a Swift `@Property`. Such entities need
@@ -186,6 +209,7 @@ class EntityInfo {
         syncable == other.syncable &&
         relevantEntities == other.relevantEntities &&
         suggestedLimit == other.suggestedLimit &&
+        snippet == other.snippet &&
         _listEquals(properties, other.properties);
   }
 
@@ -210,7 +234,7 @@ class EntityInfo {
     syncable,
     relevantEntities,
     suggestedLimit,
-    Object.hashAll(properties),
+    Object.hashAll([...properties, snippet]),
   );
 
   @override
@@ -223,6 +247,7 @@ class EntityInfo {
       'valueQuery: $valueQuery, exportAs: $exportAs, importable: $importable, '
       'syncable: $syncable, '
       'relevantEntities: $relevantEntities, suggestedLimit: $suggestedLimit, '
+      'snippet: $snippet, '
       'properties: $properties)';
 }
 

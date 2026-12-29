@@ -5,6 +5,7 @@ import '../models/entity_info.dart';
 import '../models/enum_info.dart';
 import '../models/generable_info.dart';
 import '../models/intent_info.dart';
+import '../models/snippet_info.dart';
 import '../models/union_info.dart';
 import 'placeholders.dart';
 import 'static_image.dart';
@@ -127,7 +128,7 @@ class SwiftGenerator {
     buffer.writeln();
 
     if (info.snippet != null) {
-      _writeSnippetView(buffer, info);
+      _writeSnippetView(buffer, _snippetViewName(info), info.snippet!);
       buffer.writeln();
       buffer.writeln();
     }
@@ -1130,16 +1131,17 @@ class SwiftGenerator {
     return result;
   }
 
-  /// Writes the SwiftUI view backing an intent's snippet card.
+  /// Writes the SwiftUI view backing a snippet card.
   ///
   /// The layout is fixed (optional symbol, title, optional subtitle, labelled
   /// rows) and the dynamic parts arrive as stored `String` properties, so no
-  /// shared runtime type is needed and each intent's view is self-contained.
-  /// Row labels stay literal so they localize through the String Catalog.
-  void _writeSnippetView(StringBuffer buffer, IntentInfo info) {
-    final snippet = info.snippet!;
-    final name = _snippetViewName(info);
-
+  /// shared runtime type is needed and each view is self-contained. Row labels
+  /// stay literal so they localize through the String Catalog.
+  void _writeSnippetView(
+    StringBuffer buffer,
+    String name,
+    SnippetInfo snippet,
+  ) {
     buffer.writeln('@available(iOS 17.0, *)');
     buffer.writeln('struct $name: View {');
     buffer.writeln('${_indent}let snippetTitle: String');
@@ -1186,6 +1188,59 @@ class SwiftGenerator {
     buffer.writeln('$i2.padding()');
     buffer.writeln('$_indent}');
     buffer.write('}');
+  }
+
+  /// Writes the card of an `@EntitySpec(snippet:)` entity.
+  ///
+  /// Only the standard family is declared: the system shows the display
+  /// representation for the compact one, which is a title, subtitle and image
+  /// already.
+  void _writeEntitySnippetExtension(StringBuffer buffer, EntityInfo info) {
+    final snippet = info.snippet!;
+    final view = '${info.className}SnippetView';
+    final byName = {for (final p in info.snippetProperties) p.fieldName: p};
+    String text(String template) =>
+        '"${substitutePlaceholders(_swiftLiteral(template), (name) => '\\(${_entityText(byName[name]!)})')}"';
+
+    buffer.writeln(
+      '#if ${_sdk273ConditionExcluding(_entityExclusions(info) ?? const {})}',
+    );
+    _writeSnippetView(buffer, view, snippet);
+    buffer.writeln();
+    buffer.writeln();
+    buffer.writeln('@available(iOS 27.3, *)');
+    buffer.writeln('extension ${info.className}: SnippetRepresentableEntity {');
+    buffer.writeln(
+      '${_indent}static var snippet: some EntitySnippetContent<${info.className}> {',
+    );
+    buffer.writeln(
+      '${_indent * 2}CardSnippet(supportedFamilies: [.standard]) { entity, _ in',
+    );
+    buffer.writeln('${_indent * 3}$view(');
+    final args = [
+      'snippetTitle: ${text(snippet.title)}',
+      if (snippet.subtitle case final subtitle?)
+        'snippetSubtitle: ${text(subtitle)}',
+      for (final (i, row) in snippet.rows.indexed)
+        'rowValue$i: ${text(row.value)}',
+    ];
+    buffer.writeln('${_indent * 4}${args.join(',\n${_indent * 4}')}');
+    buffer.writeln('${_indent * 3})');
+    buffer.writeln('${_indent * 2}}');
+    buffer.writeln('$_indent}');
+    buffer.writeln('}');
+    buffer.write('#endif');
+  }
+
+  /// The text of an entity property, empty when it has no value.
+  String _entityText(EntityPropertyInfo property) {
+    final nullable = property.dartType.endsWith('?');
+    final value = 'entity.${property.fieldName}';
+    return switch (property.dartType.replaceAll('?', '')) {
+      'String' => nullable ? '$value ?? ""' : value,
+      'int' => nullable ? '$value.map(String.init) ?? ""' : value,
+      _ => nullable ? '$value?.formatted() ?? ""' : '$value.formatted()',
+    };
   }
 
   /// The Swift local holding the string form of `{result.<key>}`.
@@ -1561,6 +1616,9 @@ class SwiftGenerator {
         info.exportAs != EntityExportKind.person) {
       buffer.writeln('import AppIntentsBridge');
     }
+    if (_showsEntitySnippet(info)) {
+      buffer.writeln('import SwiftUI');
+    }
     buffer.writeln();
 
     // Entity body
@@ -1633,6 +1691,12 @@ class SwiftGenerator {
       buffer.writeln();
       buffer.writeln();
       _writeValueRepresentationExtension(buffer, info);
+    }
+
+    if (_showsEntitySnippet(info)) {
+      buffer.writeln();
+      buffer.writeln();
+      _writeEntitySnippetExtension(buffer, info);
     }
 
     // #55 SyncableEntity (stable-id case): an additive iOS 27 conformance, in
@@ -2457,6 +2521,10 @@ class SwiftGenerator {
       experimental.isEnabled(ExperimentalFeature.propertyDescription) &&
       info.hasPropertyDescriptions;
 
+  bool _showsEntitySnippet(EntityInfo info) =>
+      experimental.isEnabled(ExperimentalFeature.entitySnippet) &&
+      info.snippet != null;
+
   /// Whether [info] has a WWDC26 form that differs from the stable one.
   bool _dualBranches(EntityInfo info) =>
       _usesExperimentalEntitySchema(info) ||
@@ -3241,7 +3309,8 @@ class SwiftGenerator {
     }
     // `.result(view:)` lives in the _AppIntents_SwiftUI overlay, which is only
     // pulled in by importing SwiftUI alongside AppIntents.
-    if (intents.any((i) => i.snippet != null)) {
+    if (intents.any((i) => i.snippet != null) ||
+        entities.any(_showsEntitySnippet)) {
       buffer.writeln('import SwiftUI');
     }
     for (final module in _includedPackageModules(includedPackages)) {
@@ -3300,7 +3369,7 @@ class SwiftGenerator {
       // The snippet view comes first: `perform()` constructs it, so keeping
       // them adjacent makes the generated file readable top to bottom.
       if (intent.snippet != null) {
-        _writeSnippetView(buffer, intent);
+        _writeSnippetView(buffer, _snippetViewName(intent), intent.snippet!);
         buffer.writeln();
         buffer.writeln();
       }
