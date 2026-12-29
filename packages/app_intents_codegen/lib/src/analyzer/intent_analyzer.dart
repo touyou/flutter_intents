@@ -10,6 +10,7 @@ import '../generator/placeholders.dart';
 import '../models/union_info.dart';
 import 'authentication_parser.dart';
 import 'generable_analyzer.dart';
+import 'snippet_parser.dart';
 import 'union_analyzer.dart';
 
 /// Type checker for IntentSpec annotation.
@@ -63,7 +64,7 @@ class IntentAnalyzer {
     final resultDialogSystemImageName = annotation
         .getField('resultDialogSystemImageName')
         ?.toStringValue();
-    final snippet = _parseSnippet(annotation.getField('snippet'), element);
+    final snippet = parseSnippet(annotation.getField('snippet'), element);
     if (resultDialogTemplate == null) {
       // Both refine a dialog that wouldn't exist; silently dropping them would
       // look like Siri simply chose not to show the supporting text.
@@ -313,35 +314,6 @@ class IntentAnalyzer {
     return result;
   }
 
-  /// Parses `@IntentSpec(snippet:)` into a [SnippetInfo].
-  SnippetInfo? _parseSnippet(DartObject? field, Element element) {
-    if (field == null || field.isNull) return null;
-
-    final title = field.getField('title')?.toStringValue();
-    if (title == null || title.isEmpty) {
-      throw InvalidGenerationSourceError(
-        'SnippetTemplate requires a non-empty "title" — a card with no '
-        'headline has nothing to show.',
-        element: element,
-      );
-    }
-
-    final rows = <SnippetRowInfo>[];
-    for (final row in field.getField('rows')?.toListValue() ?? const []) {
-      final label = row.getField('label')?.toStringValue();
-      final value = row.getField('value')?.toStringValue();
-      if (label == null || value == null) continue;
-      rows.add(SnippetRowInfo(label: label, value: value));
-    }
-
-    return SnippetInfo(
-      title: title,
-      subtitle: field.getField('subtitle')?.toStringValue(),
-      systemImageName: field.getField('systemImageName')?.toStringValue(),
-      rows: rows,
-    );
-  }
-
   /// Rejects `{result.…}` placeholders on intents that can never have a result.
   ///
   /// The placeholder needs the Dart handler's return value, which only comes
@@ -386,20 +358,6 @@ class IntentAnalyzer {
     required SnippetInfo snippet,
     required List<IntentParamInfo> parameters,
   }) {
-    // Row labels are emitted as literal `LabeledContent` keys, so a placeholder
-    // there is never substituted — Siri would show the braces.
-    for (final row in snippet.rows) {
-      final placeholder = placeholderNames(row.label).firstOrNull;
-      if (placeholder != null) {
-        throw InvalidGenerationSourceError(
-          'SnippetRow(label: "${row.label}") contains the placeholder '
-          '"{$placeholder}", but a row label is static text and is rendered '
-          'literally. Put the placeholder in the row\'s "value" instead.',
-          element: element,
-        );
-      }
-    }
-
     final names = parameters.map((p) => p.fieldName).toSet();
     for (final template in snippet.templates) {
       for (final placeholder in placeholderNames(template)) {

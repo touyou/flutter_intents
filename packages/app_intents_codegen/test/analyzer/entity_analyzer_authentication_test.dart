@@ -68,16 +68,21 @@ void main() {
   });
 
   test('rejects a policy on a value that is shown or exported', () {
-    for (final fields in [
-      '@EntityTitle() $_policy late final String name;',
-      '''
-        @EntityTitle() late final String name;
-        @EntityExportField(EntityExportRole.latitude) $_policy
-        late final double latitude;
-      ''',
+    for (final (entity, fields) in [
+      ('', '@EntityTitle() $_policy late final String name;'),
+      (
+        'exportAs: EntityExportType.place,',
+        '''
+          @EntityTitle() late final String name;
+          @EntityExportField(EntityExportRole.latitude) $_policy
+          late final double latitude;
+          @EntityExportField(EntityExportRole.longitude)
+          late final double longitude;
+        ''',
+      ),
     ]) {
       expect(
-        _analyze(fields: fields),
+        _analyze(entity: entity, fields: fields),
         throwsA(
           isA<InvalidGenerationSourceError>().having(
             (e) => e.message,

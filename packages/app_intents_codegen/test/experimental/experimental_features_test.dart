@@ -28,6 +28,10 @@ void main() {
         ExperimentalFeature.fromFlag('authentication-policy'),
         ExperimentalFeature.authenticationPolicy,
       );
+      expect(
+        ExperimentalFeature.fromFlag('entity-snippet'),
+        ExperimentalFeature.entitySnippet,
+      );
       expect(ExperimentalFeature.fromFlag('nope'), isNull);
     });
 
