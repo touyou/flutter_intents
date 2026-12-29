@@ -1577,6 +1577,17 @@ Siri は文章を手がかりにツールを選び、値を埋めます。アプ
 - 自分のエンティティを探すだけのツールは作らない。Siri は Spotlight（`indexed: true`）や
   `enumerable: true` から自分で探します。
 
+Xcode 27.3 には、ビルドしたアプリを読んで、説明のないパラメータのように Siri が迷う文章を
+教えてくれるツールがあります:
+
+```bash
+flutter build ios --simulator
+xcrun sirimetadataanalyzer build/ios/iphonesimulator/Runner.app
+```
+
+`--language ja` を付けると翻訳した文章を調べます。知らせるだけで、指摘があっても CI は
+失敗しません。`--format json` の出力を使えば自分で判定できます。
+
 #### エンティティのプロパティの説明文
 
 Siri は、プロパティのタイトルと説明文を手がかりに、アプリの中身と依頼を結び付けます。

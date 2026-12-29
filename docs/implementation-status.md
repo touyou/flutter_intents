@@ -7,7 +7,8 @@ Past entries are a record: the current rules live in `CLAUDE.md` (agent guide),
 
 ## Completed
 - **Siri AI: tools with a Shortcuts-only schema (#200, 2026-12-30)**
-  - `tool: true` with a schema in `books`, `browser`, `files`, `journal`, `presentation`, `reader`, `spreadsheet`, `whiteboard` or `wordProcessor` is allowed. Apple's form is `@AppIntent(.tool, schema:)`; the generator keeps its additive `ToolIntent` extension next to `@AppIntent(schema:)`, so the struct does not move to 27.3.
+  - `tool: true` with a schema in `books`, `browser`, `files`, `journal`, `presentation`, `reader`, `spreadsheet`, `whiteboard` or `wordProcessor` is allowed. Apple's form is `@AppIntent(.tool, schema:)`; the generator keeps its additive `ToolIntent` extension next to `@AppIntent(schema:)`, so the struct does not move to 27.3. With Xcode 27.3 both forms export the same metadata.
+  - `sirimetadataanalyzer` (Xcode 27.3) is documented rather than wrapped: it reads the built app and always exits with 0.
 - **Siri AI, part 3: generable entities (#200, 2026-12-28)**
   - `@GenerableEntitySpec` on a plain class → `@AppEntity(.generable)` on a `TransientAppEntity` behind `generable`, with the plain `TransientAppEntity` (iOS 16+) as the `#else`. It reaches the generators through the intent parameter that takes it (`IntentParamInfo.generableInfo`, like a union), so a class no intent uses is not emitted in Swift or Kotlin.
   - `video` is missing on macOS and watchOS, `.generable` on watchOS and tvOS, so one intent can need both. The 27.3 gate is now a set of excluded platforms merged over everything the declaration names (`_mergeExclusions`).
