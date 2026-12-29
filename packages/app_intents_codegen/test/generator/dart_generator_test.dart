@@ -370,6 +370,61 @@ void main() {
         expect(result, contains("params['photos']!.split(',')"));
       });
 
+      test('builds lists and nested generable entities', () {
+        const leg = GenerableInfo(
+          className: 'Leg',
+          title: 'Leg',
+          properties: [
+            GenerablePropertyInfo(
+              fieldName: 'distances',
+              dartType: 'List<double>',
+              title: 'Distances',
+              description: 'In kilometers',
+            ),
+          ],
+        );
+        const trip = GenerableInfo(
+          className: 'Trip',
+          title: 'Trip',
+          properties: [
+            GenerablePropertyInfo(
+              fieldName: 'first',
+              dartType: 'Leg',
+              title: 'First',
+              description: 'The first leg',
+              generable: leg,
+            ),
+            GenerablePropertyInfo(
+              fieldName: 'others',
+              dartType: 'List<Leg>?',
+              title: 'Others',
+              description: 'The other legs',
+              generable: leg,
+            ),
+            GenerablePropertyInfo(
+              fieldName: 'cabins',
+              dartType: 'List<Cabin>',
+              title: 'Cabins',
+              description: 'The cabin classes',
+              enumCases: ['economy'],
+            ),
+          ],
+        );
+        final result = generator
+            .generate([], [], generables: [trip, leg])!
+            .replaceAll(RegExp(r'\s+'), ' ');
+
+        for (final expression in [
+          "first: legFromMap(Map<String, dynamic>.from(map['first'] as Map))",
+          "(e as num).toDouble()",
+          "for (final e in map['cabins'] as List) "
+              "Cabin.values.byName(e as String)",
+          "map['others'] != null",
+        ]) {
+          expect(result, contains(expression));
+        }
+      });
+
       test('generates a factory and params for a generable entity', () {
         const search = GenerableInfo(
           className: 'FlightSearch',
