@@ -24,6 +24,10 @@ void main() {
         ExperimentalFeature.fromFlag('generable'),
         ExperimentalFeature.generable,
       );
+      expect(
+        ExperimentalFeature.fromFlag('authentication-policy'),
+        ExperimentalFeature.authenticationPolicy,
+      );
       expect(ExperimentalFeature.fromFlag('nope'), isNull);
     });
 

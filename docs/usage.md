@@ -1539,7 +1539,7 @@ can also toggle it from build settings. Existing stable output is unchanged.
 # Master switch + select features (comma-separated). Master OFF → nothing emitted.
 dart run app_intents_codegen:generate_swift \
   --experimental-wwdc26 \
-  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable
+  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable,authentication-policy
 ```
 
 To actually compile the emitted WWDC26 form, add `APP_INTENTS_WWDC26` to your
@@ -1559,6 +1559,7 @@ enables experimental codegen but hasn't set the flag still builds.
 | `tool` | `ToolIntent` conformance for `@IntentSpec(tool: true)` — the intent becomes a tool Siri can call (27.3 SDK, #200) |
 | `property-description` | `@Property(title:description:)` for `@EntityProperty(description:)` — moves that entity to iOS 27.3 (27.3 SDK, #200) |
 | `generable` | `@AppEntity(.generable)` for `@GenerableEntitySpec` — a value Siri fills in from the request (27.3 SDK, #200) |
+| `authentication-policy` | `authenticationPolicy` for `@EntitySpec` and `@EntityProperty` — moves that entity to iOS 27.3 (27.3 SDK, #200) |
 
 #### Features that need the 27.3 SDK
 
@@ -1578,6 +1579,8 @@ to set.
   [Siri AI: tools and app skills](#siri-ai-tools-and-app-skills).
 - `@EntityProperty(description:)` moves its entity to iOS 27.3. See
   [Describing entity properties](#describing-entity-properties).
+- `authenticationPolicy` on an entity or a property moves the entity to iOS 27.3
+  as well. See [Protecting entity properties](#protecting-entity-properties).
 - `@GenerableEntitySpec` becomes `@AppEntity(.generable)` on iOS, macOS and
   visionOS 27.3, and a plain `TransientAppEntity` elsewhere. See
   [Values Siri fills in](#values-siri-fills-in).
@@ -1634,6 +1637,30 @@ older systems still need. Why it works this way:
 
 On Android, a description on an `@EntityId`, `@EntityTitle` or `@EntitySubtitle`
 field replaces the generated KDoc text, with no flag.
+
+#### Protecting entity properties
+
+From iOS 27.3 a property can ask for authentication before the system reads it:
+
+```dart
+@EntityProperty(
+  title: 'Balance',
+  authenticationPolicy: IntentAuthentication.requiresAuthentication,
+)
+final double balance;
+```
+
+`@EntitySpec(authenticationPolicy:)` sets the least that every `@EntityProperty`
+of the entity asks for; a property can ask for more.
+
+- A build that cannot say so leaves the property out of what the system sees. That
+  is any build without `--experimental=authentication-policy`, the
+  `APP_INTENTS_WWDC26` flag or the 27.3 SDK. The value never appears without the
+  check.
+- The title, subtitle and image identify the entity and are always shown, so a
+  policy on one of them is a generation error. Keep private values out of them.
+- Like a description, a policy moves the entity, and every intent that takes it,
+  to iOS 27.3 in the builds that have it.
 
 #### Values Siri fills in
 

@@ -363,7 +363,7 @@ not emit those lines" is mandatory.
 - `--experimental-wwdc26` master switch (OFF → nothing experimental is emitted).
 - `--experimental=<flag>` per-feature (`long-running`, `app-schema`, `ownership`,
   `rich-types`, `value-representation`, `donation`, `reindexing`, `tool`,
-  `property-description`, `generable`). Master ON with
+  `property-description`, `generable`, `authentication-policy`). Master ON with
   no per-feature flag = all features; with flags = only those.
 - **Before adding a feature to this enum, check whether the symbol is actually
   absent from the released SDK.** `#if` is only justified when it is. A flag that
@@ -473,8 +473,9 @@ the usual flag: `#if APP_INTENTS_WWDC26 && canImport(AppIntents, _version: 301.2
 | `video` schema domain (iOS/tvOS/visionOS 27.3, not macOS/watchOS) | ❌ | ✅ | done (#201); an intent taking a video entity follows it into the 27.3 branch |
 | `ToolIntent` (iOS/macOS/visionOS 27.3, not watchOS/tvOS) | ❌ | ✅ | done (`tool` flag, #200); additive extension. **A primary-domain schema + `ToolIntent` drops the target's metadata**, so `tool` + `schema` is a generation error |
 | `@Property(title:description:)` (all platforms 27.3) | ❌ | ✅ | done (`property-description` flag, #200, ADR 0012). A stored property cannot be newer than its struct, so the entity, its additive blocks, every intent that takes it and that intent's App Shortcut all move to 27.3. The shortcut sits behind `if #available`, which `AppShortcutsBuilder` accepts only from iOS 17.4, so the generator emits its own builder (`AvailabilityShortcutsBuilder`) there. **Ask `_entityCondition(info)` / `_entityAvailability(info)` for anything that names an entity**, not the schema-only `_wwdcCondition` |
+| `@Property(authenticationPolicy:)`, `AppEntity.authenticationPolicy` (all platforms 27.3) | ❌ | ✅ | done (`authentication-policy` flag, #200, ADR 0012 addendum). **A branch that cannot name the policy must not expose the property**: `EntityInfo.requiresAuthentication(prop)` decides, in the stable output too |
 | `GenerableEntity` / `@AppEntity(.generable)` (iOS/macOS/visionOS 27.3, not watchOS/tvOS) | ❌ | ✅ | done (`generable` flag, #200) for `@GenerableEntitySpec` intent parameters. Anything that names one takes its gate: add its excluded platforms to `_intentExclusions`, which `_mergeExclusions` unions with the others |
-| `IntentVisibility`, `SnippetRepresentableEntity`, `DeleteIntent.Target`, `EntityCollectionSearchCriteria` (declared `anyAppleOS 27.0` but first present in 27.3), `AppEntity.authenticationPolicy` | ❌ | ✅ | not yet (#200, #202) |
+| `IntentVisibility`, `SnippetRepresentableEntity`, `DeleteIntent.Target`, `EntityCollectionSearchCriteria` (declared `anyAppleOS 27.0` but first present in 27.3) | ❌ | ✅ | not yet (#200, #202) |
 
 `AppEntityContext` still has exactly one factory in the RC (`.audio(_:)` →
 `AudioContext.nowPlaying`), so a "typed context catalog" would have one member.

@@ -1,4 +1,5 @@
 import 'entity_export.dart';
+import 'intent_authentication.dart';
 
 /// Annotations for marking entity parameters in intent specifications.
 class EntityId {
@@ -76,7 +77,21 @@ class EntityProperty {
   /// A `CSSearchableItemAttributeSet` key path name for semantic indexing.
   final String? indexingKey;
 
-  const EntityProperty({this.title, this.description, this.indexingKey});
+  /// **Experimental (27.3 SDK).** What a person has to do before the system may
+  /// read this property, such as unlocking the device.
+  ///
+  /// A build that cannot say so, without the `authentication-policy`
+  /// experimental feature or the 27.3 SDK, does not expose the property to the
+  /// system at all, so the value is never shown without the check. With it, the
+  /// entity and every intent that takes it need iOS 27.3, as with [description].
+  final IntentAuthentication? authenticationPolicy;
+
+  const EntityProperty({
+    this.title,
+    this.description,
+    this.indexingKey,
+    this.authenticationPolicy,
+  });
 }
 
 /// Marks an entity field as supplying part of a structured **export** value

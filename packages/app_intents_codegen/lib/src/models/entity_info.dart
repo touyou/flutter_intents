@@ -1,3 +1,5 @@
+import 'intent_info.dart';
+
 /// Represents analyzed information about an entity specification.
 class EntityInfo {
   /// The class name of the entity specification.
@@ -89,6 +91,10 @@ class EntityInfo {
   /// going through `suggestedEntities()`.
   final int? suggestedLimit;
 
+  /// The minimum authentication for reading any exposed property (27.3 SDK).
+  /// Null when nothing is required.
+  final IntentAuthenticationType? authenticationPolicy;
+
   const EntityInfo({
     required this.className,
     required this.identifier,
@@ -110,6 +116,7 @@ class EntityInfo {
     this.syncable = false,
     this.relevantEntities = false,
     this.suggestedLimit,
+    this.authenticationPolicy,
   });
 
   /// Whether any property is exposed as a Swift `@Property`. Such entities need
@@ -145,6 +152,14 @@ class EntityInfo {
   bool get hasPropertyDescriptions => properties.any(
     (p) => p.exposeAsProperty && p.propertyDescription != null,
   );
+
+  /// Whether reading any exposed property needs authentication (27.3 SDK).
+  bool get hasAuthenticationPolicies => properties.any(requiresAuthentication);
+
+  /// Whether the system may read [property] only after authentication.
+  bool requiresAuthentication(EntityPropertyInfo property) =>
+      property.exposeAsProperty &&
+      (authenticationPolicy ?? property.authenticationPolicy) != null;
 
   /// Whether any exposed property uses semantic `indexingKey` (iOS 18.4+).
   bool get hasIndexingKeys =>
@@ -186,6 +201,7 @@ class EntityInfo {
         syncable == other.syncable &&
         relevantEntities == other.relevantEntities &&
         suggestedLimit == other.suggestedLimit &&
+        authenticationPolicy == other.authenticationPolicy &&
         _listEquals(properties, other.properties);
   }
 
@@ -210,7 +226,7 @@ class EntityInfo {
     syncable,
     relevantEntities,
     suggestedLimit,
-    Object.hashAll(properties),
+    Object.hashAll([...properties, authenticationPolicy]),
   );
 
   @override
@@ -223,6 +239,7 @@ class EntityInfo {
       'valueQuery: $valueQuery, exportAs: $exportAs, importable: $importable, '
       'syncable: $syncable, '
       'relevantEntities: $relevantEntities, suggestedLimit: $suggestedLimit, '
+      'authenticationPolicy: $authenticationPolicy, '
       'properties: $properties)';
 }
 
@@ -252,6 +269,10 @@ class EntityPropertyInfo {
   /// `@Property(indexingKey:)` semantic indexing (iOS 18.4+).
   final String? indexingKey;
 
+  /// The authentication for reading this property (27.3 SDK). Null when it adds
+  /// nothing to the entity's.
+  final IntentAuthenticationType? authenticationPolicy;
+
   /// Experimental (WWDC26 #54 / #128): the part this field plays when the
   /// entity is exported as a system structured type (`@EntityExportField`).
   final EntityExportRoleKind? exportRole;
@@ -269,6 +290,7 @@ class EntityPropertyInfo {
     this.propertyTitle,
     this.propertyDescription,
     this.indexingKey,
+    this.authenticationPolicy,
     this.exportRole,
     this.isStableId = false,
   });
@@ -284,6 +306,7 @@ class EntityPropertyInfo {
         propertyTitle == other.propertyTitle &&
         propertyDescription == other.propertyDescription &&
         indexingKey == other.indexingKey &&
+        authenticationPolicy == other.authenticationPolicy &&
         exportRole == other.exportRole &&
         isStableId == other.isStableId;
   }
@@ -297,6 +320,7 @@ class EntityPropertyInfo {
     propertyTitle,
     propertyDescription,
     indexingKey,
+    authenticationPolicy,
     exportRole,
     isStableId,
   );
@@ -306,7 +330,8 @@ class EntityPropertyInfo {
       'EntityPropertyInfo(fieldName: $fieldName, dartType: $dartType, role: $role, '
       'exposeAsProperty: $exposeAsProperty, propertyTitle: $propertyTitle, '
       'propertyDescription: $propertyDescription, '
-      'indexingKey: $indexingKey, exportRole: $exportRole, '
+      'indexingKey: $indexingKey, '
+      'authenticationPolicy: $authenticationPolicy, exportRole: $exportRole, '
       'isStableId: $isStableId)';
 }
 

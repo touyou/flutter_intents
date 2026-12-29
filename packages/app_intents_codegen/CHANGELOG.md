@@ -1,5 +1,6 @@
 ## Unreleased
 
+- iOS (experimental, 27.3 SDK): `authenticationPolicy` on `@EntitySpec` and `@EntityProperty` behind the new `--experimental=authentication-policy` (#200). Output that cannot express the policy does not expose the property.
 - `@GenerableEntitySpec` classes as `@IntentParam` types (#200). Dart gets a `<class>FromMap` factory and the handler receives the class.
   - iOS (experimental, 27.3 SDK): `@AppEntity(.generable)` behind the new `--experimental=generable`. Every intent that takes one then needs iOS 27.3. Without the flag, a plain `TransientAppEntity`.
   - Android: an `@AppFunctionSerializable` data class with the property descriptions as KDoc.

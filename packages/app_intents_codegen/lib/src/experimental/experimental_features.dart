@@ -57,7 +57,13 @@ enum ExperimentalFeature {
 
   /// Entities Siri fills in from a request (iOS 27.3): `@AppEntity(.generable)`
   /// for `@GenerableEntitySpec`.
-  generable('generable');
+  generable('generable'),
+
+  /// Authentication for reading entity properties (iOS 27.3):
+  /// `@Property(authenticationPolicy:)` and `AppEntity.authenticationPolicy`.
+  /// Moves the entity like [propertyDescription]. See
+  /// `docs/adr/0012-entity-property-description.md`.
+  authenticationPolicy('authentication-policy');
 
   const ExperimentalFeature(this.flag);
 
