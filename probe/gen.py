@@ -109,3 +109,4 @@ enum Onscreen {
 }''')
 import shutil
 for g in pathlib.Path('gen').glob('*.swift'): shutil.copy(g,V/g.name)
+w('i30_entity_collection',b,intent('DelB','whiteboard.deleteBoard',[('entities','EntityCollection<BoardE>')]))
