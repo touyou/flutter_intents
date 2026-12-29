@@ -406,6 +406,25 @@ void main() {
         expect(analyzer.analyze(findClass(library, 'ToolSpec'))!.tool, isTrue);
       });
 
+      test('tool: true accepts a schema that only Shortcuts uses', () async {
+        final library = await resolveSource('''
+            import 'package:app_intents_annotations/app_intents_annotations.dart';
+
+            @IntentSpec(
+              identifier: 'com.example.tool',
+              title: 'Tool',
+              tool: true,
+              schema: 'whiteboard.updateBoard',
+            )
+            class ToolSpec extends IntentSpecBase {
+              ToolSpec();
+            }
+          ''');
+        final info = analyzer.analyze(findClass(library, 'ToolSpec'))!;
+        expect(info.tool, isTrue);
+        expect(info.schema, 'whiteboard.updateBoard');
+      });
+
       for (final (name, extra, message) in [
         ('urlScheme', "urlScheme: 'app', urlAction: 'go',", 'FlutterBridge'),
         (
