@@ -1,5 +1,6 @@
 ## Unreleased
 
+- iOS: `AppIntentsBridge` gained `DartDate.parse(_:)`, which generated Swift calls to read a `DateTime` written with `toIso8601String()`.
 - iOS: `AppIntentsBridge` gained `FlutterBridge.invokeNative(intent:params:)`, which generated Swift calls for Swift-implemented intents. It runs a handler registered with `registerHandler` and never falls back to Flutter (#227).
 
 ## 0.23.0
