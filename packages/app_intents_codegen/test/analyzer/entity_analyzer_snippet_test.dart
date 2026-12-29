@@ -19,6 +19,7 @@ Future<SnippetInfo?> _analyze(String snippet) async {
     )
     class TaskEntity extends EntitySpecBase<Task> {
       @EntityId()
+      @EntityProperty()
       late final String id;
       @EntityTitle()
       late final String name;

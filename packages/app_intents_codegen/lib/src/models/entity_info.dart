@@ -89,6 +89,7 @@ class EntityInfo {
   /// the Swift struct and readable as text.
   Iterable<EntityPropertyInfo> get snippetProperties => properties.where(
     (p) =>
+        p.role != EntityPropertyRole.id &&
         (p.role == EntityPropertyRole.title ||
             p.role == EntityPropertyRole.subtitle ||
             p.exposeAsProperty) &&

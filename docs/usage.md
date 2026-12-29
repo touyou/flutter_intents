@@ -963,6 +963,10 @@ For a `{result.…}` intent the generated Dart returns the handler's value
 `toJson()`, or `null`) instead of discarding it. Handlers for every other
 intent are unaffected.
 
+Row labels are literal, so they localize through the String Catalog; values are
+interpolated per run. Anything richer than this layout belongs in the app
+itself — open it with `openAppWhenRun` instead.
+
 #### Cards for entities
 
 Siri also shows entities by themselves, for example to confirm which task you
@@ -994,10 +998,6 @@ Placeholders name the entity's own fields: `@EntityTitle`, `@EntitySubtitle` and
 - Where Siri has room for a compact card only, it shows the title, subtitle and
   image instead.
 - Tapping the card opens the app.
-
-Row labels are literal, so they localize through the String Catalog; values are
-interpolated per run. Anything richer than this layout belongs in the app
-itself — open it with `openAppWhenRun` instead.
 
 #### Parameter Summary
 

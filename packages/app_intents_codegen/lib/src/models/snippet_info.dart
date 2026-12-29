@@ -1,6 +1,6 @@
-/// A parsed `@IntentSpec(snippet:)` template.
+/// A parsed `snippet:` template of an `@IntentSpec` or `@EntitySpec`.
 ///
-/// Describes the SwiftUI card generated for an intent's result. See
+/// Describes the SwiftUI card generated for an intent's result or an entity. See
 /// `SnippetTemplate` in `app_intents_annotations` for the authoring contract
 /// and `docs/adr/0007-declarative-snippet-view.md` for why the layout is fixed
 /// rather than open-ended.
