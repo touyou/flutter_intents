@@ -94,7 +94,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
           '@AppEntity(schema: .audio.warmupAudioQueueResult)?',
       'queueLocation': '@AppEnum(schema: .audio.queueInsertionLocation)?',
     },
-    protocols: ['AudioStartingIntent'],
   ),
   'audio.playbackAttributes': AppSchemaDefinition(AppSchemaKind.enumeration),
   'audio.playlist': AppSchemaDefinition(
@@ -142,7 +141,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   ),
   'audio.recognizeAudio': AppSchemaDefinition(
     AppSchemaKind.intent,
-    protocols: ['AudioRecordingIntent'],
     returnsValue: true,
   ),
   'audio.song': AppSchemaDefinition(
@@ -214,13 +212,11 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'books.openBook': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .books.book)'},
-    protocols: ['OpenIntent'],
   ),
   'books.pageNavigationSetting': AppSchemaDefinition(AppSchemaKind.enumeration),
   'books.playAudiobook': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .books.audiobook)'},
-    protocols: ['AudioStartingIntent'],
     deprecated: true,
   ),
   'books.relativeCharacterSpacingChange': AppSchemaDefinition(
@@ -236,7 +232,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'books.search': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'criteria': 'StringSearchCriteria'},
-    protocols: ['ShowInAppSearchResultsIntent'],
     deprecated: true,
   ),
   'books.settings': AppSchemaDefinition(
@@ -334,7 +329,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'browser.deleteBookmarks': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .browser.bookmark)]'},
-    protocols: ['DeleteIntent'],
   ),
   'browser.findOnPage': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -349,7 +343,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
       'target': '@AppEntity(schema: .browser.bookmark)',
       'tab': '@AppEntity(schema: .browser.tab)?',
     },
-    protocols: ['OpenIntent'],
   ),
   'browser.openURLInTab': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -362,13 +355,11 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'browser.search': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'criteria': 'StringSearchCriteria'},
-    protocols: ['ShowInAppSearchResultsIntent'],
     deprecated: true,
   ),
   'browser.switchTab': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .browser.tab)'},
-    protocols: ['OpenIntent'],
   ),
   'browser.tab': AppSchemaDefinition(
     AppSchemaKind.entity,
@@ -466,7 +457,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'camera.openInCaptureMode': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEnum(schema: .camera.captureMode)'},
-    protocols: ['OpenIntent'],
   ),
   'camera.setDevice': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -520,7 +510,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'clock.deleteAlarm': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .clock.alarm)]'},
-    protocols: ['DeleteIntent'],
   ),
   'clock.dismissAlarm': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -613,7 +602,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'files.deleteFiles': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .files.file)]'},
-    protocols: ['DeleteIntent'],
   ),
   'files.file': AppSchemaDefinition(
     AppSchemaKind.entity,
@@ -630,16 +618,12 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'files.openFile': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .files.file)'},
-    protocols: ['OpenIntent'],
   ),
   'files.renameFile': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .files.file)', 'newName': 'String'},
   ),
-  'journal.createAudioEntry': AppSchemaDefinition(
-    AppSchemaKind.intent,
-    protocols: ['AudioStartingIntent'],
-  ),
+  'journal.createAudioEntry': AppSchemaDefinition(AppSchemaKind.intent),
   'journal.createEntry': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {
@@ -654,7 +638,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'journal.deleteEntry': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .journal.entry)]'},
-    protocols: ['DeleteIntent'],
   ),
   'journal.entry': AppSchemaDefinition(
     AppSchemaKind.entity,
@@ -669,7 +652,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'journal.search': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'criteria': 'StringSearchCriteria'},
-    protocols: ['ShowInAppSearchResultsIntent'],
     deprecated: true,
   ),
   'journal.updateEntry': AppSchemaDefinition(
@@ -708,12 +690,10 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'mail.deleteDraft': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .mail.draft)]'},
-    protocols: ['DeleteIntent'],
   ),
   'mail.deleteMail': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .mail.message)]'},
-    protocols: ['DeleteIntent'],
   ),
   'mail.draft': AppSchemaDefinition(
     AppSchemaKind.entity,
@@ -767,12 +747,10 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'mail.openDraft': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .mail.draft)'},
-    protocols: ['OpenIntent'],
   ),
   'mail.openMessage': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .mail.message)'},
-    protocols: ['OpenIntent'],
   ),
   'mail.replyMail': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -1083,7 +1061,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
       'destination': '@UnionValue',
       'audioVisualMode': '@AppEnum(schema: .phone.audioVisualMode)',
     },
-    protocols: ['AudioRecordingIntent', 'AudioStartingIntent'],
   ),
   'photos.addAssetsToAlbum': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -1144,12 +1121,10 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'photos.deleteAlbum': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .photos.album)]'},
-    protocols: ['DeleteIntent'],
   ),
   'photos.deleteAssets': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .photos.asset)]'},
-    protocols: ['DeleteIntent'],
   ),
   'photos.duplicateAssets': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -1164,12 +1139,10 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'photos.openAlbum': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .photos.album)'},
-    protocols: ['OpenIntent'],
   ),
   'photos.openAsset': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .photos.asset)'},
-    protocols: ['OpenIntent'],
     deprecated: true,
   ),
   'photos.pasteEdits': AppSchemaDefinition(
@@ -1200,7 +1173,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'photos.search': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'criteria': 'StringSearchCriteria'},
-    protocols: ['ShowInAppSearchResultsIntent'],
     deprecated: true,
   ),
   'photos.setDepth': AppSchemaDefinition(
@@ -1330,7 +1302,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'presentation.deleteSlide': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .presentation.slide)]'},
-    protocols: ['DeleteIntent'],
   ),
   'presentation.document': AppSchemaDefinition(
     AppSchemaKind.entity,
@@ -1339,12 +1310,10 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'presentation.open': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .presentation.document)'},
-    protocols: ['OpenIntent'],
   ),
   'presentation.openSlide': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .presentation.slide)'},
-    protocols: ['OpenIntent'],
   ),
   'presentation.setSlideTitle': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -1386,7 +1355,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'reader.deletePages': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .reader.page)]'},
-    protocols: ['DeleteIntent'],
   ),
   'reader.document': AppSchemaDefinition(
     AppSchemaKind.entity,
@@ -1417,7 +1385,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'reader.openPage': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .reader.page)'},
-    protocols: ['OpenIntent'],
   ),
   'reader.page': AppSchemaDefinition(
     AppSchemaKind.entity,
@@ -1485,7 +1452,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'reminders.deleteReminders': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .reminders.reminder)]'},
-    protocols: ['DeleteIntent'],
   ),
   'reminders.group': AppSchemaDefinition(
     AppSchemaKind.entity,
@@ -1602,12 +1568,10 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'spreadsheet.delete': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .spreadsheet.document)]'},
-    protocols: ['DeleteIntent'],
   ),
   'spreadsheet.deleteSheet': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .spreadsheet.sheet)]'},
-    protocols: ['DeleteIntent'],
   ),
   'spreadsheet.document': AppSchemaDefinition(
     AppSchemaKind.entity,
@@ -1616,12 +1580,10 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'spreadsheet.open': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .spreadsheet.document)'},
-    protocols: ['OpenIntent'],
   ),
   'spreadsheet.openSheet': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .spreadsheet.sheet)'},
-    protocols: ['OpenIntent'],
   ),
   'spreadsheet.sheet': AppSchemaDefinition(
     AppSchemaKind.entity,
@@ -1653,18 +1615,15 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'system.open': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': 'any AppEntity'},
-    protocols: ['OpenIntent'],
   ),
   'system.search': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'criteria': 'StringSearchCriteria'},
-    protocols: ['ShowInAppSearchResultsIntent'],
     deprecated: true,
   ),
   'system.searchInApp': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'criteria': 'StringSearchCriteria'},
-    protocols: ['ShowInAppSearchResultsIntent'],
   ),
   'video.addToWatchList': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -1817,12 +1776,10 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'whiteboard.deleteBoard': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .whiteboard.board)]'},
-    protocols: ['DeleteIntent'],
   ),
   'whiteboard.deleteItem': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'entities': '[@AppEntity(schema: .whiteboard.item)]'},
-    protocols: ['DeleteIntent'],
   ),
   'whiteboard.item': AppSchemaDefinition(
     AppSchemaKind.entity,
@@ -1839,7 +1796,6 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'whiteboard.openBoard': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .whiteboard.board)'},
-    protocols: ['OpenIntent'],
   ),
   'whiteboard.updateBoard': AppSchemaDefinition(
     AppSchemaKind.intent,
@@ -1913,12 +1869,10 @@ const appSchemaTable = <String, AppSchemaDefinition>{
   'wordProcessor.open': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .wordProcessor.document)'},
-    protocols: ['OpenIntent'],
   ),
   'wordProcessor.openPage': AppSchemaDefinition(
     AppSchemaKind.intent,
     members: {'target': '@AppEntity(schema: .wordProcessor.page)'},
-    protocols: ['OpenIntent'],
   ),
   'wordProcessor.page': AppSchemaDefinition(
     AppSchemaKind.entity,

@@ -10,12 +10,14 @@ EntityInfo _entity(
   String? schema, {
   String className = 'ItemEntity',
   Map<String, String> properties = const {},
+  bool indexed = true,
 }) => EntityInfo(
   className: className,
   identifier: 'com.example.$className',
   title: 'Item',
   pluralTitle: 'Items',
   schema: schema,
+  indexed: indexed,
   properties: [
     const EntityPropertyInfo(
       fieldName: 'id',
@@ -65,13 +67,17 @@ void main() {
     expect(appSchemaTable['mail.category']!.kind, AppSchemaKind.enumeration);
   });
 
-  test('accepts a declaration with every required member', () {
+  test('accepts a declaration with every member and more', () {
     expect(
       checkAppSchemas(
         entities: [
           _entity(
             'mail.account',
-            properties: {'name': 'String', 'emailAddress': 'String'},
+            properties: {
+              'name': 'String',
+              'emailAddress': 'String',
+              'nickname': 'String',
+            },
           ),
           _entity(null, className: 'PlainEntity'),
         ],
@@ -103,10 +109,10 @@ void main() {
       message,
       contains('missing "to": [IntentPerson] (not supported by this package)'),
     );
-    expect(message, isNot(contains('"subject"')), reason: 'optional');
+    expect(message, contains('missing "subject": String?\n'));
   });
 
-  test('names a member of another type', () {
+  test('names a member of another type or optionality', () {
     final [message] = checkAppSchemas(
       entities: [
         _entity(
@@ -117,7 +123,10 @@ void main() {
     );
 
     expect(message, contains('"name" is Int, and the schema asks for String'));
-    expect(message, isNot(contains('emailAddress')));
+    expect(
+      message,
+      contains('"emailAddress" is String?, and the schema asks for String'),
+    );
   });
 
   test('rejects an unknown schema and the wrong annotation', () {
@@ -201,20 +210,31 @@ void main() {
       );
     });
 
-    test('has to conform to the protocol the schema names', () {
+    test('needs its schema entities to be searchable', () {
+      List<String> check({required bool indexed}) => checkAppSchemas(
+        intents: [
+          _intent('whiteboard.openBoard', [
+            _param('target', 'String', entityType: 'BoardEntity'),
+          ]),
+        ],
+        entities: [
+          _entity(
+            'whiteboard.board',
+            className: 'BoardEntity',
+            indexed: indexed,
+            properties: {
+              'title': 'String',
+              'creationDate': 'DateTime',
+              'lastModificationDate': 'DateTime',
+            },
+          ),
+        ],
+      );
+
+      expect(check(indexed: true), isEmpty);
       expect(
-        checkAppSchemas(
-          intents: [
-            _intent('whiteboard.openBoard', [
-              _param('target', 'String', entityType: 'BoardEntity'),
-            ]),
-          ],
-          entities: [_entity('whiteboard.board', className: 'BoardEntity')],
-        ).last,
-        endsWith(
-          'likely to fail:\n  - has to conform to OpenIntent '
-          '(not supported by this package)',
-        ),
+        check(indexed: false).single,
+        contains('Siri has to be able to search BoardEntity'),
       );
     });
   });

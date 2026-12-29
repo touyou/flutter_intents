@@ -1776,6 +1776,7 @@ and finish by reading the plan back.
   title: 'Board',
   pluralTitle: 'Boards',
   schema: 'whiteboard.board',
+  indexed: true, // 下の「検索できるエンティティ」を参照
 )
 class BoardEntitySpec extends EntitySpecBase<Board> {
   @EntityId()
@@ -1822,9 +1823,15 @@ class RenameBoardIntentSpec extends IntentSpecBase {
 メタデータを書き出すところで初めて止まるので、警告が出たら直してください
 （`Missing required property 'title' from AppSchemaEntity 'video.movie'`）。
 
+- **省略できる項目も含めて、全部を宣言します。** 値は空でもかまいませんが、宣言は必要で、
+  null を許すかどうかもスキーマと同じにします。エンティティには独自のプロパティを足せます。
+  Intent に足せるのは、省略できるパラメータだけです。
+- **検索できるエンティティ**: スキーマつきの Intent が受け取る、スキーマつきのエンティティには、
+  Siri が名前で探せるように `indexed: true` か `valueQuery: true` が必要です。
+  `enumerable: true` だけでは足りません。
 - このパッケージがまだ生成できないものを求めるスキーマも多くあります。文字やファイルの
-  リスト、`AttributedString`、人物、ほかのエンティティを持つプロパティ、値を返す Intent、
-  `OpenIntent` や `DeleteIntent` に適合する Intent などです。警告に「not supported by this package」と出たら、対応するまで `schema:` を
+  リスト、`AttributedString`、人物、ほかのエンティティを持つプロパティ、値を返す Intent
+  などです。警告に「not supported by this package」と出たら、対応するまで `schema:` を
   外してください。Intent はショートカットでそのまま使えます。
 - `AppSchemas.<domain>.<schema>` には `messages` / `mail` / `photos` / `system` / `video` の
   主なものがあり、ほかも `'domain.schema'` の文字列で渡せます。カタログにあるのは名前が
