@@ -165,6 +165,7 @@ Future<LibraryElement> resolveSource(String source) async {
       ''',
       'app_intents_annotations|lib/src/annotations/entity_spec.dart': '''
         import 'entity_export.dart';
+        import 'intent_spec.dart';
         import 'snippet_template.dart';
 
         class EntitySpec {
@@ -185,6 +186,7 @@ Future<LibraryElement> resolveSource(String source) async {
           final bool syncable;
           final bool relevantEntities;
           final int? suggestedLimit;
+          final IntentAuthentication? authenticationPolicy;
           final SnippetTemplate? snippet;
 
           const EntitySpec({
@@ -205,6 +207,7 @@ Future<LibraryElement> resolveSource(String source) async {
             this.syncable = false,
             this.relevantEntities = false,
             this.suggestedLimit,
+            this.authenticationPolicy,
             this.snippet,
           });
         }
@@ -213,6 +216,7 @@ Future<LibraryElement> resolveSource(String source) async {
       ''',
       'app_intents_annotations|lib/src/annotations/entity_params.dart': '''
         import 'entity_export.dart';
+        import 'intent_spec.dart';
 
         class EntityId {
           const EntityId();
@@ -238,10 +242,12 @@ Future<LibraryElement> resolveSource(String source) async {
           final String? title;
           final String? description;
           final String? indexingKey;
+          final IntentAuthentication? authenticationPolicy;
           const EntityProperty({
             this.title,
             this.description,
             this.indexingKey,
+            this.authenticationPolicy,
           });
         }
 

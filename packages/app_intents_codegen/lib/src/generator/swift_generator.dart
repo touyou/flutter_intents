@@ -1629,6 +1629,7 @@ class SwiftGenerator {
 
   void _generateEntityBody(StringBuffer buffer, EntityInfo info) {
     _validateIdPropertyName(info);
+    _validateSchemaAuthentication(info);
     final dualId = _usesDualIdentifier(info);
     if (_dualBranches(info)) {
       // App Schema (#49) is iOS 27+: the entity, its query and extensions all
@@ -1645,6 +1646,7 @@ class SwiftGenerator {
             : null,
         dualId: dualId,
         propertyDescriptions: _usesPropertyDescriptions(info),
+        authenticationPolicies: _usesAuthenticationPolicies(info),
       );
       buffer.writeln();
       buffer.writeln('#else');
@@ -2521,6 +2523,12 @@ class SwiftGenerator {
       experimental.isEnabled(ExperimentalFeature.propertyDescription) &&
       info.hasPropertyDescriptions;
 
+  /// Whether [info] emits an authentication policy. Its 27.3 gate works like
+  /// [_usesPropertyDescriptions].
+  bool _usesAuthenticationPolicies(EntityInfo info) =>
+      experimental.isEnabled(ExperimentalFeature.authenticationPolicy) &&
+      info.hasAuthenticationPolicies;
+
   bool _showsEntitySnippet(EntityInfo info) =>
       experimental.isEnabled(ExperimentalFeature.entitySnippet) &&
       info.snippet != null;
@@ -2529,7 +2537,8 @@ class SwiftGenerator {
   bool _dualBranches(EntityInfo info) =>
       _usesExperimentalEntitySchema(info) ||
       _usesDualIdentifier(info) ||
-      _usesPropertyDescriptions(info);
+      _usesPropertyDescriptions(info) ||
+      _usesAuthenticationPolicies(info);
 
   /// The `#if` condition of [info]'s WWDC26 branch, and of every additive
   /// block that names [info].
@@ -2542,7 +2551,8 @@ class SwiftGenerator {
 
   Set<String>? _entityExclusions(EntityInfo info) => _mergeExclusions([
     _schemaExclusions(info.schema),
-    if (_usesPropertyDescriptions(info)) const {},
+    if (_usesPropertyDescriptions(info) || _usesAuthenticationPolicies(info))
+      const {},
   ]);
 
   /// [_entityCondition] for a union, which names every case's entity.
@@ -2599,6 +2609,7 @@ class SwiftGenerator {
     String? schemaMacro,
     bool dualId = false,
     bool propertyDescriptions = false,
+    bool authenticationPolicies = false,
   }) {
     buffer.writeln('@available($availability, *)');
     if (schemaMacro != null) {
@@ -2620,12 +2631,21 @@ class SwiftGenerator {
       '${_indent}static var defaultQuery = ${info.className}Query()',
     );
     buffer.writeln();
+    if (info.authenticationPolicy case final policy?
+        when authenticationPolicies) {
+      buffer.writeln(
+        '${_indent}static let authenticationPolicy: IntentAuthenticationPolicy = '
+        '${_authenticationPolicyToSwift(policy)}',
+      );
+      buffer.writeln();
+    }
 
     _writeEntityProperties(
       buffer,
       info,
       dualId: dualId,
       withDescriptions: propertyDescriptions,
+      withPolicies: authenticationPolicies,
     );
 
     // The @Property wrapper has no init(wrappedValue:), so an entity that
@@ -2663,6 +2683,22 @@ class SwiftGenerator {
   String _swiftPropertyName(EntityPropertyInfo prop) =>
       prop.role == EntityPropertyRole.id ? 'id' : prop.fieldName;
 
+  /// The schema macro exposes every stored property by itself, so leaving out
+  /// `@Property` does not hide a protected one there.
+  void _validateSchemaAuthentication(EntityInfo info) {
+    if (!_usesExperimentalEntitySchema(info) ||
+        !info.hasAuthenticationPolicies ||
+        _usesAuthenticationPolicies(info)) {
+      return;
+    }
+    throw InvalidGenerationSourceError(
+      '`${info.className}` has a "schema" and an "authenticationPolicy". The '
+      'schema exposes its properties to the system, so generate with '
+      '--experimental=authentication-policy as well, or the policy would be '
+      'lost.',
+    );
+  }
+
   /// Rejects the one case [_swiftPropertyName] cannot normalize: the `@EntityId`
   /// field is named something other than `id`, while a *different* property is
   /// literally named `id`. Normalizing would emit two `var id` declarations.
@@ -2691,15 +2727,19 @@ class SwiftGenerator {
     EntityInfo info, {
     required bool dualId,
     required bool withDescriptions,
+    required bool withPolicies,
   }) {
     for (final prop in info.properties) {
       final swiftType = prop.role == EntityPropertyRole.id
           ? _entityIdSwiftType(dualId)
           : dartTypeToSwiftType(prop.dartType);
-      if (prop.exposeAsProperty) {
+      // Without a policy to name, a protected property stays out of the system's
+      // sight instead of losing its protection.
+      if (prop.exposeAsProperty &&
+          (withPolicies || !info.requiresAuthentication(prop))) {
         buffer.writeln(
           '$_indent'
-          '${_propertyAttribute(prop, withDescription: withDescriptions)}',
+          '${_propertyAttribute(prop, withDescription: withDescriptions, withPolicy: withPolicies)}',
         );
       }
       buffer.writeln('${_indent}var ${_swiftPropertyName(prop)}: $swiftType');
@@ -2709,20 +2749,25 @@ class SwiftGenerator {
   /// Builds the `@Property(...)` attribute for an exposed property. Falls back
   /// to `@Property(title:)` (the bare `@Property` init is unavailable).
   ///
-  /// [withDescription] is only true in the 27.3 branch.
+  /// [withDescription] and [withPolicy] are only true in the 27.3 branch.
   String _propertyAttribute(
     EntityPropertyInfo prop, {
     required bool withDescription,
+    required bool withPolicy,
   }) {
     final args = <String>[];
     final description = withDescription ? prop.propertyDescription : null;
+    final policy = withPolicy ? prop.authenticationPolicy : null;
     if (prop.propertyTitle != null) {
       args.add('title: "${prop.propertyTitle}"');
-    } else if (description != null) {
+    } else if (description != null || policy != null) {
       args.add('title: "${prop.fieldName}"');
     }
     if (description != null) {
       args.add('description: "${_swiftLiteral(description)}"');
+    }
+    if (policy != null) {
+      args.add('authenticationPolicy: ${_authenticationPolicyToSwift(policy)}');
     }
     if (prop.indexingKey != null) {
       args.add('indexingKey: \\.${prop.indexingKey}');
