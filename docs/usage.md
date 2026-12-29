@@ -2041,8 +2041,17 @@ existing query path (which is what reaches Dart) and hands the result to
 
 ### Onscreen entity awareness (#56)
 
-Bind the primary entity shown on screen to an `NSUserActivity` so Siri can
-resolve "this". Call as the user navigates:
+Tell Siri which entities your screen shows, so that "this" or "the second one"
+finds them. It uses stable APIs (iOS 18.2 / 18.4), so it needs no experimental
+flag. Call the generated registration once in `AppDelegate`:
+
+```swift
+if #available(iOS 17.0, *) {
+  registerOnscreenEntities()
+}
+```
+
+**A screen about one entity**: set it when the screen opens.
 
 ```dart
 await AppIntents().setOnscreenEntity(
@@ -2052,11 +2061,32 @@ await AppIntents().setOnscreenEntity(
 await AppIntents().clearOnscreenEntity();
 ```
 
-This scaffold uses stable APIs (`becomeCurrent` / `targetContentIdentifier`).
-The iOS 26+ `appEntityIdentifier` AppEntity association needs the concrete
-entity type and is wired in `AppDelegate` (see native wiring); on-device
-verification is recommended before relying on it. Per-view annotation
-(`.appEntityIdentifier`) is **not supported** for Flutter (no SwiftUI view tree).
+This puts the entity on an `NSUserActivity`, on the view controller that shows
+Flutter.
+
+**A list or grid**: wrap each item, and the package reports what is visible and
+where, also while someone scrolls.
+
+```dart
+OnscreenEntityRegion(
+  entityIdentifier: 'com.example.app.TaskEntity',
+  entityId: task.id,
+  isSelected: task.id == selectedId,
+  child: TaskTile(task: task),
+)
+```
+
+Flutter draws everything in one view, so this uses the API Apple has for views
+with custom drawing,
+[`appEntityUIElementProvider`](https://developer.apple.com/documentation/uikit/uiview/appentityuielementprovider).
+If you track positions yourself, call `AppIntents().setOnscreenEntities([...])`
+instead of using the widget.
+
+- Siri looks the entity up with its query, so the entity needs a query that can
+  answer for that id.
+- An entity with a dual identifier (`@EntityStableId`) is not reported when the
+  `donation` feature is on.
+- Siri resolving "this" has not been confirmed on a device yet.
 
 ### Native wiring for experimental bridges
 
@@ -2118,14 +2148,6 @@ AppIntentsPlugin.intentDonationForwarder = { id, params in
 // Register each intent's generated donator (one call per donatable intent):
 if #available(iOS 17.0, *) {
   registerCreateTaskIntentSpecDonator()
-}
-
-// #56 onscreen association: set appEntityIdentifier from the concrete entity type.
-if #available(iOS 26.0, *) {
-  AppIntentsPlugin.onscreenEntityBinder = { activity, entityIdentifier, entityId in
-    // Map entityIdentifier → your concrete AppEntity type, then:
-    // activity.appEntityIdentifier = EntityIdentifier(for: SongEntity.self, identifier: entityId)
-  }
 }
 #endif
 ```

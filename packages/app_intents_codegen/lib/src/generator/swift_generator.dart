@@ -3270,9 +3270,10 @@ class SwiftGenerator {
     if (intents.any((i) => _hasFileParams(i))) {
       buffer.writeln('import UniformTypeIdentifiers');
     }
-    // Shortcuts need it for the parameter-updater registration (#149).
+    // Shortcuts need it for the parameter-updater registration (#149), entities
+    // for the onscreen registration (#56).
     if (intents.any((i) => _needsCacheImport(i)) ||
-        entities.any((e) => e.effectiveCacheKey != null) ||
+        entities.isNotEmpty ||
         shortcuts.isNotEmpty) {
       buffer.writeln('import app_intents');
     }
@@ -3346,6 +3347,11 @@ class SwiftGenerator {
     // Generate entities (without individual imports)
     for (final entity in entities) {
       _generateEntityBody(buffer, entity);
+      buffer.writeln();
+    }
+
+    if (entities.isNotEmpty) {
+      buffer.writeln(_generateOnscreenEntityRegistration(entities));
       buffer.writeln();
     }
 
@@ -4217,6 +4223,65 @@ enum $_availabilityShortcutsBuilder {
     buffer.writeln('$_indent}');
     buffer.write('}');
     return buffer.toString();
+  }
+
+  /// Generates `registerOnscreenEntities()` (#56).
+  ///
+  /// Dart names an onscreen entity by strings, and the plugin cannot name the
+  /// concrete `AppEntity` type that `EntityIdentifier` needs, so the plugin
+  /// holds a closure.
+  String _generateOnscreenEntityRegistration(List<EntityInfo> entities) {
+    final i3 = _indent * 3;
+    final buffer = StringBuffer();
+    buffer.writeln(
+      '/// Lets Siri resolve "this" to the entity Dart passes to `setOnscreenEntity`.',
+    );
+    buffer.writeln('/// Call it once at startup, from AppDelegate.');
+    buffer.writeln('@available(iOS 17.0, *)');
+    buffer.writeln('func registerOnscreenEntities() {');
+    buffer.writeln(
+      '${_indent}AppIntentsPlugin.onscreenEntityResolver = { entityIdentifier, id in',
+    );
+    buffer.writeln('$_indent${_indent}switch entityIdentifier {');
+    for (final entity in entities) {
+      // Dart sends one id, and a dual identifier needs its stable half too.
+      final dualId = _usesDualIdentifier(entity);
+      final stable = _stableEntityAvailability(entity);
+      buffer.writeln('$_indent${_indent}case "${entity.identifier}":');
+      if (_dualBranches(entity)) {
+        buffer.writeln('$i3#if ${_entityCondition(entity)}');
+        dualId
+            ? buffer.writeln('${i3}return nil')
+            : _writeOnscreenEntity(buffer, entity, _entityAvailability(entity));
+        buffer.writeln('$i3#else');
+        _writeOnscreenEntity(buffer, entity, stable);
+        buffer.writeln('$i3#endif');
+      } else {
+        _writeOnscreenEntity(buffer, entity, stable);
+      }
+    }
+    buffer.writeln('$_indent${_indent}default:');
+    buffer.writeln('${i3}return nil');
+    buffer.writeln('$_indent$_indent}');
+    buffer.writeln('$_indent}');
+    buffer.write('}');
+    return buffer.toString();
+  }
+
+  void _writeOnscreenEntity(
+    StringBuffer buffer,
+    EntityInfo info,
+    String availability,
+  ) {
+    final indent = _indent * 3;
+    if (availability != 'iOS 17.0') {
+      buffer.writeln(
+        '${indent}guard #available($availability, *) else { return nil }',
+      );
+    }
+    buffer.writeln(
+      '${indent}return EntityIdentifier(for: ${info.className}.self, identifier: id)',
+    );
   }
 
   /// Generates a Swift AppEnum from an [EnumInfo].

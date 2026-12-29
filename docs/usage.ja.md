@@ -1967,8 +1967,17 @@ AppIntents().registerValueQueryHandler(
 
 ### オンスクリーン認識 (#56)
 
-画面に表示中の主要エンティティを `NSUserActivity` に紐付け、Siri が「これ」を解決できる
-ようにします。画面遷移に合わせて呼びます:
+画面に出ているエンティティを Siri に伝え、「これ」「2 番目の」で見つけられるようにします。
+安定 API（iOS 18.2 / 18.4）を使うので、実験的フラグは要りません。生成される登録関数を
+`AppDelegate` で 1 回呼びます:
+
+```swift
+if #available(iOS 17.0, *) {
+  registerOnscreenEntities()
+}
+```
+
+**1 つのエンティティの画面**: 画面を開いたときに伝えます。
 
 ```dart
 await AppIntents().setOnscreenEntity(
@@ -1978,11 +1987,28 @@ await AppIntents().setOnscreenEntity(
 await AppIntents().clearOnscreenEntity();
 ```
 
-このスキャフォルドは安定 API（`becomeCurrent` / `targetContentIdentifier`）を使います。
-iOS 26+ の `appEntityIdentifier` による AppEntity 関連付けは具体エンティティ型が必要で
-`AppDelegate` で配線します（ネイティブ配線参照）。依存する前に実機検証を推奨します。
-個別ビュー注釈（`.appEntityIdentifier`）は Flutter では**非対応**です（SwiftUI ビュー
-ツリーが無いため）。
+エンティティを `NSUserActivity` に載せ、Flutter を表示しているビューコントローラに付けます。
+
+**リストやグリッド**: 項目を 1 つずつ包みます。見えている項目とその位置を、スクロール中も
+パッケージが伝えます。
+
+```dart
+OnscreenEntityRegion(
+  entityIdentifier: 'com.example.app.TaskEntity',
+  entityId: task.id,
+  isSelected: task.id == selectedId,
+  child: TaskTile(task: task),
+)
+```
+
+Flutter は全体を 1 つのビューに描くので、独自に描画するビューのための Apple の API
+[`appEntityUIElementProvider`](https://developer.apple.com/documentation/uikit/uiview/appentityuielementprovider)
+を使います。位置を自分で管理しているなら、ウィジェットの代わりに
+`AppIntents().setOnscreenEntities([...])` を呼びます。
+
+- Siri はエンティティをクエリで引くので、その id に答えられるクエリが必要です。
+- 二重の識別子（`@EntityStableId`）を持つエンティティは、`donation` を有効にすると伝わりません。
+- Siri が「これ」を解決することは、まだ実機で確かめていません。
 
 ### 実験的ブリッジのネイティブ配線
 
@@ -2031,14 +2057,6 @@ AppIntentsPlugin.relevantEntitiesDonationForwarder = { id, operation, entities, 
 // 各エンティティの生成 donator を登録（relevantEntities エンティティごとに1回）:
 if #available(iOS 27.0, *) {
   registerSongEntityRelevantEntitiesDonator()
-}
-
-// #56 オンスクリーン関連付け: 具体エンティティ型から appEntityIdentifier を設定。
-if #available(iOS 26.0, *) {
-  AppIntentsPlugin.onscreenEntityBinder = { activity, entityIdentifier, entityId in
-    // entityIdentifier を具体 AppEntity 型にマップしてから:
-    // activity.appEntityIdentifier = EntityIdentifier(for: SongEntity.self, identifier: entityId)
-  }
 }
 #endif
 ```

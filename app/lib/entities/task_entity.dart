@@ -6,12 +6,15 @@ import '../repositories/task_repository.dart';
 
 part 'task_entity.intent.dart';
 
+/// What the system calls the task entity type.
+const taskEntityIdentifier = 'com.example.taskapp.TaskEntity';
+
 /// Entity specification for tasks.
 ///
 /// This allows tasks to be used as parameters in Siri intents
 /// with proper display and search capabilities.
 @EntitySpec(
-  identifier: 'com.example.taskapp.TaskEntity',
+  identifier: taskEntityIdentifier,
   title: 'Task',
   pluralTitle: 'Tasks',
   description: 'A task in your task list',

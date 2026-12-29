@@ -6,4 +6,5 @@ export 'entity_cache_key.dart';
 export 'intent_execution.dart';
 export 'intent_execution_request.dart';
 export 'intent_result_payload.dart';
+export 'onscreen_entity.dart';
 export 'relevant_intent.dart';
