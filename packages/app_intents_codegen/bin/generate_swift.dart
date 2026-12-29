@@ -228,8 +228,11 @@ Future<void> generateSwift({
     exit(0);
   }
 
+  final generator = SwiftGenerator(experimental: experimental);
+
   if (experimental.isEnabled(ExperimentalFeature.appSchema)) {
     final warnings = checkAppSchemas(
+      generator,
       intents: analyzeResult.intents,
       entities: analyzeResult.entities,
       enums: analyzeResult.enums,
@@ -240,7 +243,6 @@ Future<void> generateSwift({
   }
 
   // Generate Swift code
-  final generator = SwiftGenerator(experimental: experimental);
   final swiftCode = generator.generateAll(
     intents: analyzeResult.intents,
     entities: analyzeResult.entities,

@@ -2812,4 +2812,57 @@ void main() {
       });
     });
   });
+
+  group('optional entity and enum parameters', () {
+    IntentInfo intent({String? urlScheme}) => IntentInfo(
+      className: 'MoveTaskIntent',
+      identifier: 'com.example.moveTask',
+      title: 'Move Task',
+      implementation: IntentImplementationType.dart,
+      urlScheme: urlScheme,
+      urlAction: urlScheme == null ? null : 'move',
+      parameters: const [
+        IntentParamInfo(
+          fieldName: 'list',
+          dartType: 'String?',
+          title: 'List',
+          isOptional: true,
+          entityType: 'ListEntity',
+        ),
+        IntentParamInfo(
+          fieldName: 'priority',
+          dartType: 'Priority?',
+          title: 'Priority',
+          isOptional: true,
+          enumType: 'Priority',
+        ),
+      ],
+    );
+
+    test('stay optional in Swift', () {
+      final swift = const SwiftGenerator().generateIntent(intent());
+      for (final line in [
+        'var list: ListEntity?\n',
+        'var priority: Priority?\n',
+        '"list": list?.id',
+        '"priority": priority?.rawValue',
+      ]) {
+        expect(swift, contains(line));
+      }
+    });
+
+    test('are left out of the URL when empty', () {
+      final swift = const SwiftGenerator().generateIntent(
+        intent(urlScheme: 'app'),
+      );
+      expect(
+        swift,
+        contains(
+          'if let list { queryItems.append(URLQueryItem(name: "list", '
+          'value: list.id)) }',
+        ),
+      );
+      expect(swift, contains('if let priority { '));
+    });
+  });
 }

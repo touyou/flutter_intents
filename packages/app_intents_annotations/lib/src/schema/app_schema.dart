@@ -132,7 +132,7 @@ enum AppSchemaDomain {
 ///
 /// ```dart
 /// @EntitySpec(identifier: '…', title: '…', pluralTitle: '…',
-///     schema: AppSchemas.messages.message)
+///     schema: AppSchemas.photos.recognizedPerson)
 /// ```
 ///
 /// Not every schema is listed (the set grows with each OS). For one this
