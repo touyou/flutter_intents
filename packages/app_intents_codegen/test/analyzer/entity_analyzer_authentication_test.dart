@@ -86,6 +86,17 @@ void main() {
     expect(all.snippetProperties.map((p) => p.fieldName), ['name']);
   });
 
+  test('lets an entity policy stand beside an indexed title', () async {
+    final info = await _analyze(
+      entity:
+          'authenticationPolicy: IntentAuthentication.requiresAuthentication,',
+      fields:
+          "@EntityTitle() @EntityProperty(indexingKey: 'title') "
+          'late final String name;',
+    );
+    expect(info.hasAuthenticationPolicies, isTrue);
+  });
+
   group('rejects a policy on a value that is also', () {
     const entityPolicy =
         'authenticationPolicy: IntentAuthentication.requiresAuthentication,';
@@ -105,6 +116,16 @@ void main() {
         'part of what identifies the entity',
         '',
         '@EntityTitle() $_policy late final String name;',
+      ),
+      (
+        'part of what identifies the entity',
+        '',
+        '$name @EntitySubtitle() $_policy late final String detail;',
+      ),
+      (
+        'part of what identifies the entity',
+        '',
+        '$name @EntityImage() $_policy late final String? icon;',
       ),
       ('exported to other apps', export, place(_policy)),
       (

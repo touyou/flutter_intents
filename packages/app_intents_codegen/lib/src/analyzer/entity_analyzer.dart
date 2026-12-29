@@ -263,16 +263,17 @@ class EntityAnalyzer {
     IntentAuthenticationType? policy,
   ) {
     for (final property in properties) {
-      final own = property.authenticationPolicy != null;
-      if (!own && (policy == null || !property.exposeAsProperty)) continue;
+      final identifies = property.role != EntityPropertyRole.none;
+      final isProtected =
+          property.authenticationPolicy != null ||
+          policy != null && property.exposeAsProperty && !identifies;
+      if (!isProtected) continue;
       final path = switch (property) {
+        _ when identifies => 'part of what identifies the entity',
         EntityPropertyInfo(isStableId: true) =>
           "part of the entity's identifier",
         EntityPropertyInfo(exportRole: _?) => 'exported to other apps',
         EntityPropertyInfo(indexingKey: _?) => 'copied to the Spotlight index',
-        EntityPropertyInfo(:final role)
-            when own && role != EntityPropertyRole.none =>
-          'part of what identifies the entity',
         _ => null,
       };
       if (path == null) continue;
