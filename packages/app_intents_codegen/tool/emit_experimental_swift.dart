@@ -548,6 +548,45 @@ void main(List<String> args) {
       ),
     ],
   );
+  const itinerary = GenerableInfo(
+    className: 'Itinerary',
+    title: 'Itinerary',
+    properties: [
+      GenerablePropertyInfo(
+        fieldName: 'range',
+        dartType: 'DayRange',
+        title: 'Range',
+        description: 'The days to plan',
+        generable: dayRange,
+      ),
+      GenerablePropertyInfo(
+        fieldName: 'stops',
+        dartType: 'List<PlaceSearch>?',
+        title: 'Stops',
+        description: 'What to visit',
+        generable: placeSearch,
+      ),
+      GenerablePropertyInfo(
+        fieldName: 'tabs',
+        dartType: 'List<TabEnum>',
+        title: 'Tabs',
+        description: 'Where to show the result',
+        enumCases: ['home', 'team', 'other'],
+      ),
+      GenerablePropertyInfo(
+        fieldName: 'daysOff',
+        dartType: 'List<DateTime>?',
+        title: 'Days Off',
+        description: 'Days without a visit',
+      ),
+      GenerablePropertyInfo(
+        fieldName: 'budgets',
+        dartType: 'List<int>',
+        title: 'Budgets',
+        description: 'The most to spend on each day, in yen',
+      ),
+    ],
+  );
   const searchPlacesIntent = IntentInfo(
     className: 'SearchPlacesIntent',
     identifier: 'com.example.app.searchPlaces',
@@ -569,6 +608,13 @@ void main(List<String> args) {
         title: 'Days',
         isOptional: true,
         generableInfo: dayRange,
+      ),
+      IntentParamInfo(
+        fieldName: 'itinerary',
+        dartType: 'Itinerary?',
+        title: 'Itinerary',
+        isOptional: true,
+        generableInfo: itinerary,
       ),
     ],
   );

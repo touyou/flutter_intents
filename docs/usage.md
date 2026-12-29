@@ -1682,8 +1682,10 @@ directive too, and import it from the intent's file.
   already stores, take an `@EntitySpec` entity, so Siri looks it up instead of
   making it up.
 - Every `@EntityProperty` needs a `description`. The type is `String`, `int`,
-  `double`, `bool`, `DateTime` or an `@EnumSpec` enum, nullable or not. Lists,
-  nested generable classes and `@EntitySpec` entities are not supported yet.
+  `double`, `bool`, `DateTime`, an `@EnumSpec` enum, another
+  `@GenerableEntitySpec` class, or a `List` of one of them, nullable or not. A
+  class cannot contain itself, and `@EntitySpec` entities are not supported:
+  take them as their own `@IntentParam`.
 - Siri can get a value wrong. Check it in the handler, as you would any input.
 - The intent has to use the FlutterBridge (background) mode.
 - With `--experimental=generable`, a build with `APP_INTENTS_WWDC26` set and the

@@ -74,6 +74,71 @@ IntentInfo _intent({
   ],
 );
 
+const _passenger = GenerableInfo(
+  className: 'Passenger',
+  title: 'Passenger',
+  properties: [
+    GenerablePropertyInfo(
+      fieldName: 'name',
+      dartType: 'String',
+      title: 'Name',
+      description: 'As written on the ticket',
+    ),
+  ],
+);
+const _trip = GenerableInfo(
+  className: 'Trip',
+  title: 'Trip',
+  properties: [
+    GenerablePropertyInfo(
+      fieldName: 'outbound',
+      dartType: 'FlightSearch',
+      title: 'Outbound',
+      description: 'The first flight',
+      generable: _search,
+    ),
+    GenerablePropertyInfo(
+      fieldName: 'inbound',
+      dartType: 'FlightSearch?',
+      title: 'Inbound',
+      description: 'The flight back',
+      generable: _search,
+    ),
+    GenerablePropertyInfo(
+      fieldName: 'passengers',
+      dartType: 'List<Passenger>',
+      title: 'Passengers',
+      description: 'Everyone who flies',
+      generable: _passenger,
+    ),
+    GenerablePropertyInfo(
+      fieldName: 'cabins',
+      dartType: 'List<Cabin>?',
+      title: 'Cabins',
+      description: 'The acceptable classes',
+      enumCases: ['economy', 'business'],
+    ),
+    GenerablePropertyInfo(
+      fieldName: 'dates',
+      dartType: 'List<DateTime>',
+      title: 'Dates',
+      description: 'The acceptable days',
+    ),
+    GenerablePropertyInfo(
+      fieldName: 'stops',
+      dartType: 'List<String>',
+      title: 'Stops',
+      description: 'IATA codes on the way',
+    ),
+    GenerablePropertyInfo(
+      fieldName: 'ages',
+      dartType: 'List<int>?',
+      title: 'Ages',
+      description: 'The ages of the children',
+    ),
+  ],
+);
+
 String _swift(
   SwiftGenerator generator, {
   IntentInfo? intent,
@@ -246,6 +311,110 @@ void main() {
     });
   });
 
+  group('SwiftGenerator with lists and nested generable entities', () {
+    final result = _swift(_on, intent: _intent(generable: _trip));
+
+    test('emits each type once, all behind the same gate', () {
+      for (final name in ['Trip', 'FlightSearch', 'Passenger']) {
+        expect(
+          '@AppEntity(.generable)\nstruct $name: TransientAppEntity {'
+              .allMatches(result),
+          hasLength(1),
+          reason: name,
+        );
+      }
+    });
+
+    test('stores Swift arrays and the nested types', () {
+      for (final line in [
+        'var outbound: FlightSearch\n',
+        'var inbound: FlightSearch?\n',
+        'var passengers: [Passenger]\n',
+        'var cabins: [Cabin]?\n',
+        'var dates: [Date]\n',
+        'var stops: [String]\n',
+        'var ages: [Int]?\n',
+      ]) {
+        expect(result, contains(line));
+      }
+    });
+
+    test('passes Dart plain lists and maps', () {
+      for (final line in [
+        '"outbound": outbound._dartValues,',
+        '"passengers": passengers.map { \$0._dartValues },',
+        '"dates": dates.map { ISO8601DateFormatter().string(from: \$0) },',
+        '"stops": stops,',
+        'values["inbound"] = inbound._dartValues',
+        'values["cabins"] = cabins.map { \$0.rawValue }',
+        'values["ages"] = ages\n',
+      ]) {
+        expect(result, contains(line));
+      }
+    });
+
+    test('follows an enum that a nested class stores', () {
+      const cabin = EnumInfo(
+        className: 'Cabin',
+        identifier: 'com.example.cabin',
+        title: 'Cabin',
+        schema: 'video.quality',
+        cases: [EnumCaseInfo(name: 'economy', displayTitle: 'Economy')],
+      );
+      const nested = GenerableInfo(
+        className: 'Wrapper',
+        title: 'Wrapper',
+        properties: [
+          GenerablePropertyInfo(
+            fieldName: 'search',
+            dartType: 'FlightSearch',
+            title: 'Search',
+            description: 'The flight',
+            generable: _search,
+          ),
+        ],
+      );
+
+      expect(
+        _swift(
+          _all,
+          intent: _intent(generable: nested),
+          enums: const [cabin],
+        ),
+        contains(
+          '$_gate && !os(macOS) && !os(watchOS) && !os(tvOS)\n'
+          '@available(iOS 27.3, *)\n'
+          '@AppEntity(.generable)\n'
+          'struct Wrapper',
+        ),
+      );
+    });
+  });
+
+  test('KotlinGenerator emits lists and nested classes', () {
+    final result = KotlinGenerator().generateAll(
+      packageName: 'com.example',
+      intents: [_intent(generable: _trip)],
+    );
+
+    for (final line in [
+      'data class Passenger(',
+      'val outbound: FlightSearch,',
+      'val inbound: FlightSearch? = null,',
+      'val passengers: List<Passenger>,',
+      'val cabins: List<String>? = null,',
+      'val dates: List<String>,',
+      'val ages: IntArray? = null,',
+      '"outbound" to outbound.toDartValues(),',
+      '"inbound" to inbound?.toDartValues(),',
+      '"passengers" to passengers.map { it.toDartValues() },',
+      '"cabins" to cabins,',
+      '"ages" to ages?.toList(),',
+    ]) {
+      expect(result, contains(line));
+    }
+  });
+
   test('KotlinGenerator emits a described serializable class', () {
     final result = KotlinGenerator().generateAll(
       packageName: 'com.example',
@@ -259,24 +428,52 @@ void main() {
     expect(
       result,
       contains(
-        ' * @param cabin The cabin class (one of: economy, business)\n'
-        ' */\n'
         '@AppFunctionSerializable(isDescribedByKDoc = true)\n'
         'data class FlightSearch(\n'
+        '    /** IATA code, such as "HND" */\n'
         '    val origin: String,\n'
+        '    /** IATA code of the arrival airport */\n'
         '    val destination: String? = null,\n'
+        '    /** The day to depart */\n'
         '    val date: String? = null,\n'
-        '    val cabin: String\n'
+        '    /** The cabin class (one of: economy, business) */\n'
+        '    val cabin: String,\n'
         ')',
       ),
     );
     expect(result, contains('search: FlightSearch\n'));
+    expect(result, contains('params["search"] = search.toDartValues()'));
     expect(
       result,
       contains(
-        'params["search"] = mapOf("origin" to search.origin, '
-        '"destination" to search.destination, "date" to search.date, '
-        '"cabin" to search.cabin)',
+        'private fun FlightSearch.toDartValues(): Map<String, Any?> = mapOf(\n'
+        '    "origin" to origin,\n'
+        '    "destination" to destination,\n'
+        '    "date" to date,\n'
+        '    "cabin" to cabin,\n'
+        ')',
+      ),
+    );
+  });
+
+  test('ManifestGenerator describes lists and nested classes', () {
+    final manifest = ManifestGenerator()
+        .generate(intents: [_intent(generable: _trip)])
+        .replaceAll(RegExp(r'\s+'), '');
+
+    expect(
+      manifest,
+      contains(
+        '"passengers":{"title":"Passengers",'
+        '"description":"Everyonewhoflies","type":"array",'
+        '"items":{"type":"object","properties":{"name":',
+      ),
+    );
+    expect(
+      manifest,
+      contains(
+        '"ages":{"title":"Ages","description":"Theagesofthechildren",'
+        '"anyOf":[{"type":"array","items":{"type":"integer"}},',
       ),
     );
   });
