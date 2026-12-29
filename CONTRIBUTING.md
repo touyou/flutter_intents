@@ -158,7 +158,7 @@ transition; the fix works the same way once the old API is removed.
 ### PR Review
 
 - All PRs require at least one approval.
-- CI checks must pass (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+- CI checks must pass (see [`.github/workflows/`](.github/workflows)).
 - Documentation must be updated if applicable, including both `README.md`
   **and** `README.ja.md` for any user-visible change.
 - Public API changes must be reflected in the relevant `CHANGELOG.md`.
