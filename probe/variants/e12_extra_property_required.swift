@@ -10,15 +10,11 @@ struct PersonE: AppEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "PersonE"
     static var defaultQuery = PersonEQuery()
     var id: String
+    @Property(title: "Count") var count: Int
     var name: String
     var isFavorite: Bool
-    var nickname: String
-
-    init(id: String, name: String, isFavorite: Bool, nickname: String) { self.id = id; self.name = name; self.isFavorite = isFavorite; self.nickname = nickname }
+    init(id: String, name: String, isFavorite: Bool) { self.id = id; self.count = 0; self.name = name; self.isFavorite = isFavorite }
     var displayRepresentation: DisplayRepresentation { "PersonE" }
 }
 @available(iOS 27.0, *)
-struct PersonEQuery: EntityQuery {
-    func entities(for identifiers: [String]) async throws -> [PersonE] { [] }
-    func suggestedEntities() async throws -> [PersonE] { [] }
-}
+struct PersonEQuery: EntityQuery { func entities(for identifiers: [String]) async throws -> [PersonE] { [] } }

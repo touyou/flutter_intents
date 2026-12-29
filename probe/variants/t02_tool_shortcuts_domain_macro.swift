@@ -22,7 +22,8 @@ struct BoardEQuery: EntityQuery {
     func entities(for identifiers: [String]) async throws -> [BoardE] { [] }
     func suggestedEntities() async throws -> [BoardE] { [] }
 }
-
+@available(iOS 27.0, *)
+extension BoardEQuery: EntityStringQuery { func entities(matching string: String) async throws -> [BoardE] { [] } }
 @available(iOS 27.3, *)
 @AppIntent(.tool, schema: .whiteboard.openBoard)
 struct OpenB: AppIntent {

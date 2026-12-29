@@ -22,16 +22,15 @@ struct BoardEQuery: EntityQuery {
     func entities(for identifiers: [String]) async throws -> [BoardE] { [] }
     func suggestedEntities() async throws -> [BoardE] { [] }
 }
-
 @available(iOS 27.0, *)
-@AppIntent(schema: .whiteboard.openBoard)
-struct OpenB: AppIntent {
-    static var title: LocalizedStringResource = "OpenB"
-    static var description = IntentDescription("Does OpenB")
-    @Parameter(title: "target")
-    var target: BoardE
-    @Parameter(title: "note")
-    var note: String
+extension BoardEQuery: EntityStringQuery { func entities(matching string: String) async throws -> [BoardE] { [] } }
+@available(iOS 27.0, *)
+@AppIntent(schema: .whiteboard.deleteBoard)
+struct DelB: AppIntent {
+    static var title: LocalizedStringResource = "DelB"
+    static var description = IntentDescription("Does DelB")
+    @Parameter(title: "entities")
+    var entities: [BoardE]
     func perform() async throws -> some IntentResult { return .result() }
 }
 

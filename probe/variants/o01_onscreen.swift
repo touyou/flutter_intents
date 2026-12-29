@@ -23,17 +23,13 @@ struct Plain17Query: EntityQuery {
 @MainActor
 enum Onscreen {
     static func bind(_ activity: NSUserActivity, id: String) {
-        if #available(iOS 18.2, *) {
-            activity.appEntityIdentifier = EntityIdentifier(for: Plain17.self, identifier: id)
-        }
+        if #available(iOS 18.2, *) { activity.appEntityIdentifier = EntityIdentifier(for: Plain17.self, identifier: id) }
     }
     static func elements(_ view: UIView) {
         if #available(iOS 18.4, *) {
             view.appEntityUIElementProvider = { view, context in
                 [AppEntityUIElement(identifier: EntityIdentifier(for: Plain17.self, identifier: "x"), bounds: .zero, state: .init(isSelected: true))]
             }
-        }
-        if #available(iOS 18.2, *) {
             view.appEntityIdentifier = EntityIdentifier(for: Plain17.self, identifier: "x")
         }
     }

@@ -24,12 +24,27 @@ struct BoardEQuery: EntityQuery {
 }
 
 @available(iOS 27.0, *)
+extension BoardE: IndexedEntity {}
+@available(iOS 27.0, *)
+@AppIntent(schema: .whiteboard.openBoard)
+struct OpenB: AppIntent {
+    static var title: LocalizedStringResource = "OpenB"
+    static var description = IntentDescription("Does OpenB")
+    @Parameter(title: "target")
+    var target: BoardE
+    func perform() async throws -> some IntentResult { return .result() }
+}
+
+
+@available(iOS 27.0, *)
 @AppIntent(schema: .whiteboard.updateBoard)
 struct UpdB: AppIntent {
     static var title: LocalizedStringResource = "UpdB"
     static var description = IntentDescription("Does UpdB")
     @Parameter(title: "target")
     var target: BoardE
+    @Parameter(title: "title")
+    var title: String?
     func perform() async throws -> some IntentResult { return .result() }
 }
 

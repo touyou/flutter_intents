@@ -17,5 +17,6 @@ d=json.load(open(sys.argv[1]))
 print('   metadata: actions=%s entities=%s'%(list(d.get('actions',{})),list(d.get('entities',{}))))
 P
   cp "$m" out/$n.json
+  case $n in t0*|x*) for l in en ja; do echo "   -- analyzer $l"; xcrun sirimetadataanalyzer "$m" --language $l 2>&1 | head -60 | sed 's/^/   /'; done;; esac
   else echo "   metadata: none"; fi
 done
