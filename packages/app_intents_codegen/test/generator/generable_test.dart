@@ -233,18 +233,18 @@ void main() {
       expect(
         result,
         contains(
-          '        var values: [String: any Sendable] = [\n'
+          '        var dartValues: [String: any Sendable] = [\n'
           '            "origin": origin,\n'
           '            "cabin": cabin.rawValue,\n'
           '        ]\n'
           '        if let destination {\n'
-          '            values["destination"] = destination\n'
+          '            dartValues["destination"] = destination\n'
           '        }\n'
           '        if let date {\n'
-          '            values["date"] = '
+          '            dartValues["date"] = '
           'ISO8601DateFormatter().string(from: date)\n'
           '        }\n'
-          '        return values\n',
+          '        return dartValues\n',
         ),
       );
     });
@@ -287,7 +287,7 @@ void main() {
 
       expect(
         _swift(_on, intent: _intent(generable: generable)),
-        contains('var values: [String: any Sendable] = [:]\n'),
+        contains('var dartValues: [String: any Sendable] = [:]\n'),
       );
     });
 
@@ -345,9 +345,9 @@ void main() {
         '"passengers": passengers.map { \$0._dartValues },',
         '"dates": dates.map { ISO8601DateFormatter().string(from: \$0) },',
         '"stops": stops,',
-        'values["inbound"] = inbound._dartValues',
-        'values["cabins"] = cabins.map { \$0.rawValue }',
-        'values["ages"] = ages\n',
+        'dartValues["inbound"] = inbound._dartValues',
+        'dartValues["cabins"] = cabins.map { \$0.rawValue }',
+        'dartValues["ages"] = ages\n',
       ]) {
         expect(result, contains(line));
       }
@@ -413,6 +413,30 @@ void main() {
     ]) {
       expect(result, contains(line));
     }
+  });
+
+  test('KotlinGenerator keeps comment markers inside the KDoc', () {
+    final result = KotlinGenerator().generateAll(
+      packageName: 'com.example',
+      intents: [
+        _intent(
+          generable: const GenerableInfo(
+            className: 'Attachment',
+            title: 'Attachment',
+            properties: [
+              GenerablePropertyInfo(
+                fieldName: 'type',
+                dartType: 'String',
+                title: 'Type',
+                description: 'MIME type such as image/* or */*',
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    expect(result, contains('/** MIME type such as image/ * or * / * */'));
   });
 
   test('KotlinGenerator emits a described serializable class', () {

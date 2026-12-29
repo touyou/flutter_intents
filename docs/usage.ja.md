@@ -1638,7 +1638,8 @@ class SearchFlightsIntent extends IntentSpecBase {
 ハンドラーには `FlightSearch` が届きます。生成される `flightSearchFromMap` が、名前なし
 コンストラクターにプロパティごとの名前付き引数を渡して組み立てます。クラスと Intent を
 別のファイルに置くときは、クラスのファイルにも `part` を書き、Intent のファイルから
-import してください。
+import してください。入れ子のクラスを別のファイルに置くときも同じで、それを持つクラスの
+ファイルから import します。
 
 - 依頼の中にしかない値に使います。アプリがすでに持っているものは `@EntitySpec` の
   エンティティで受け取ると、Siri が値を作らずに探してくれます。

@@ -3799,7 +3799,7 @@ class SwiftGenerator {
     buffer.writeln(
       nullable.isEmpty
           ? '${indent2}return ['
-          : '${indent2}var values: [String: any Sendable] = '
+          : '${indent2}var dartValues: [String: any Sendable] = '
                 '[${required.isEmpty ? ':]' : ''}',
     );
     for (final p in required) {
@@ -3811,12 +3811,12 @@ class SwiftGenerator {
     for (final p in nullable) {
       buffer.writeln('${indent2}if let ${p.fieldName} {');
       buffer.writeln(
-        '${indent3}values["${p.fieldName}"] = '
+        '${indent3}dartValues["${p.fieldName}"] = '
         '${_generableWireValue(p, p.fieldName)}',
       );
       buffer.writeln('$indent2}');
     }
-    if (nullable.isNotEmpty) buffer.writeln('${indent2}return values');
+    if (nullable.isNotEmpty) buffer.writeln('${indent2}return dartValues');
     buffer.writeln('$_indent}');
   }
 

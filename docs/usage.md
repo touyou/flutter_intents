@@ -1676,7 +1676,8 @@ class SearchFlightsIntent extends IntentSpecBase {
 The handler receives a `FlightSearch`. The generated `flightSearchFromMap` builds
 it through the unnamed constructor, with one named argument per property. If the
 class and the intent are in different files, give the class's file a `part`
-directive too, and import it from the intent's file.
+directive too, and import it from the intent's file. The same goes for a nested
+class in a file of its own: import it from the file of the class that holds it.
 
 - Use it for values that exist only in the request. For something your app
   already stores, take an `@EntitySpec` entity, so Siri looks it up instead of
