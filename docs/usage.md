@@ -1656,6 +1656,17 @@ not know your app:
 - Don't add a tool just to look up your entities. Siri finds them itself through
   Spotlight (`indexed: true`) or `enumerable: true`.
 
+Xcode 27.3 has a tool that reads a built app and says which texts Siri will have
+trouble with, such as a parameter with no description:
+
+```bash
+flutter build ios --simulator
+xcrun sirimetadataanalyzer build/ios/iphonesimulator/Runner.app
+```
+
+Add `--language ja` to check a translation. It only reports, so it does not fail
+a CI job on its findings; `--format json` gives you something to test.
+
 #### Describing entity properties
 
 Siri uses property titles and descriptions to match your content to a request.
