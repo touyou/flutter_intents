@@ -169,6 +169,30 @@ void main() {
       expect(result, isNot(contains('createdAt: Date = ""')));
     });
 
+    test('reads a DateTime property from the entity dictionary', () {
+      for (final (type, value) in [
+        ('DateTime', 'createdAt ?? Date()'),
+        ('DateTime?', 'createdAt'),
+      ]) {
+        final result = const SwiftGenerator().generateEntity(
+          _entityWith(
+            EntityPropertyInfo(
+              fieldName: 'createdAt',
+              dartType: type,
+              role: EntityPropertyRole.none,
+              exposeAsProperty: true,
+            ),
+          ),
+        );
+
+        expect(
+          result,
+          contains('let createdAt = DartDate.parse(dict["createdAt"])\n'),
+        );
+        expect(result, contains('createdAt: $value)'));
+      }
+    });
+
     test('exposing an unsupported property type is rejected', () {
       expect(
         () => const SwiftGenerator().generateEntity(

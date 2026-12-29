@@ -58,6 +58,9 @@ class EntityDefaultQuery {
 ///   `@Property(indexingKey: \.contentDescription)` for semantic indexing
 ///   (iOS 18.4+). The generated entity gets an explicit initializer because the
 ///   `@Property` wrapper has no `init(wrappedValue:)`.
+/// - The field is a `String`, `int`, `double`, `bool` or `DateTime`. In the map
+///   your query handler or cache returns, write a `DateTime` with
+///   `toIso8601String()`.
 /// - [description]: what the property holds, for Siri AI (27.3 SDK).
 class EntityProperty {
   /// An optional human-readable title for the property.
