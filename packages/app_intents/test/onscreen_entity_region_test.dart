@@ -28,6 +28,27 @@ Widget _app(Widget child) => MediaQuery(
   ),
 );
 
+class _KeptAlive extends StatefulWidget {
+  const _KeptAlive({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeptAlive> createState() => _KeptAliveState();
+}
+
+class _KeptAliveState extends State<_KeptAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
 void main() {
   final iOS = TargetPlatformVariant.only(TargetPlatform.iOS);
   late AppIntentsPlatform original;
@@ -100,6 +121,93 @@ void main() {
       ),
       isTrue,
     );
+    await unmount(tester);
+  }, variant: iOS);
+
+  testWidgets('reports only what the list itself shows', (tester) async {
+    final controller = ScrollController(initialScrollOffset: 250);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _app(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 100),
+          child: ListView(
+            controller: controller,
+            padding: EdgeInsets.zero,
+            children: [for (var i = 0; i < 20; i++) _row(i)],
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+
+    expect(
+      {for (final e in platform.sent.last) e.entityId: e.bounds},
+      {
+        't2': const Rect.fromLTRB(0, 100, 800, 150),
+        't3': const Rect.fromLTRB(0, 150, 800, 250),
+        't4': const Rect.fromLTRB(0, 250, 800, 350),
+        't5': const Rect.fromLTRB(0, 350, 800, 450),
+        't6': const Rect.fromLTRB(0, 450, 800, 500),
+      },
+    );
+    await unmount(tester);
+  }, variant: iOS);
+
+  testWidgets('leaves out a row that is only kept alive', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _app(
+        ListView(
+          controller: controller,
+          padding: EdgeInsets.zero,
+          children: [
+            _KeptAlive(child: _row(0)),
+            for (var i = 1; i < 40; i++) _row(i),
+          ],
+        ),
+      ),
+    );
+    controller.jumpTo(2000);
+    await tester.pump();
+    await settle(tester);
+
+    expect(find.byType(_KeptAlive, skipOffstage: false), findsOneWidget);
+    expect(platform.sent.last.map((e) => e.entityId), isNot(contains('t0')));
+    await unmount(tester);
+  }, variant: iOS);
+
+  testWidgets('leaves out a route that an outer route covers', (tester) async {
+    final outer = GlobalKey<NavigatorState>();
+    PageRoute<void> page(Widget child) => PageRouteBuilder<void>(
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (_, _, _) => child,
+    );
+    await tester.pumpWidget(
+      _app(
+        Navigator(
+          key: outer,
+          onGenerateRoute: (_) =>
+              page(Navigator(onGenerateRoute: (_) => page(_row(0)))),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(platform.sent.last, hasLength(1));
+
+    outer.currentState!.push(page(_row(1)));
+    await tester.pump();
+    await tester.pump();
+    await settle(tester);
+    expect(platform.sent.last.map((e) => e.entityId), ['t1']);
+
+    outer.currentState!.pop();
+    await tester.pump();
+    await tester.pump();
+    await settle(tester);
+    expect(platform.sent.last.map((e) => e.entityId), ['t0']);
     await unmount(tester);
   }, variant: iOS);
 

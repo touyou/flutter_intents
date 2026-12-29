@@ -1,15 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app_intents_platform_interface.dart';
 import '../models/onscreen_entity.dart';
 
 /// Marks the part of the screen that shows one entity, so Siri can find it when
-/// someone refers to what they see ("this one", "the second one").
+/// someone refers to what they see ("this", "the second one").
 ///
-/// Wrap each row of a list:
+/// Wrap each row of a list, or the body of a screen about one entity:
 ///
 /// ```dart
 /// OnscreenEntityRegion(
@@ -19,8 +20,9 @@ import '../models/onscreen_entity.dart';
 /// )
 /// ```
 ///
-/// Regions on a covered route or in a hidden `Visibility` are left out. iOS
-/// 18.4+; elsewhere it only builds [child]. Needs the generated
+/// A region reports the part of itself that can be seen, and nothing while it is
+/// scrolled away, hidden or on a covered route. iOS 18.4+; elsewhere it only
+/// builds [child]. Needs the generated
 /// `registerOnscreenEntities()` in AppDelegate.
 class OnscreenEntityRegion extends StatefulWidget {
   /// Creates a region.
@@ -61,8 +63,12 @@ class _OnscreenEntityRegionState extends State<OnscreenEntityRegion> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Tickers stop for everything under an opaque route, which `isCurrent`
+    // misses when that route is on an outer navigator.
     _isShowing =
-        (ModalRoute.of(context)?.isCurrent ?? true) && Visibility.of(context);
+        (ModalRoute.of(context)?.isCurrent ?? true) &&
+        TickerMode.valuesOf(context).enabled &&
+        Visibility.of(context);
     _screen = MediaQuery.sizeOf(context);
   }
 
@@ -75,17 +81,32 @@ class _OnscreenEntityRegionState extends State<OnscreenEntityRegion> {
   OnscreenEntity? get _entity {
     final box = context.findRenderObject();
     if (!_isShowing || box is! RenderBox || !box.hasSize) return null;
-    final bounds = MatrixUtils.transformRect(
-      box.getTransformTo(null),
-      Offset.zero & box.size,
-    );
-    if (!bounds.overlaps(Offset.zero & _screen)) return null;
+    final bounds = _visibleBounds(box)?.intersect(Offset.zero & _screen);
+    if (bounds == null || bounds.isEmpty) return null;
     return OnscreenEntity(
       entityIdentifier: widget.entityIdentifier,
       entityId: widget.entityId,
       bounds: bounds,
       isSelected: widget.isSelected,
     );
+  }
+
+  /// The part of [box] that no ancestor clips away, in the view's coordinates.
+  /// A list lays out rows beyond its edges, so being on the screen is not enough.
+  static Rect? _visibleBounds(RenderBox box) {
+    var bounds = Offset.zero & box.size;
+    RenderObject child = box;
+    while (child.parent case final parent? when parent is! RenderView) {
+      if (!parent.paintsChild(child)) return null;
+      final transform = Matrix4.identity();
+      parent.applyPaintTransform(child, transform);
+      bounds = MatrixUtils.transformRect(transform, bounds);
+      final clip = parent.describeApproximatePaintClip(child);
+      if (clip != null) bounds = bounds.intersect(clip);
+      if (bounds.isEmpty) return null;
+      child = parent;
+    }
+    return bounds;
   }
 
   @override

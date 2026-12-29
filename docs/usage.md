@@ -402,6 +402,10 @@ if #available(iOS 17.0, *) {
       return try await plugin.getSuggestedEntitiesAsync(entityIdentifier: entityIdentifier)
     }
 
+    // Only when you tell Siri what is on screen. See "Onscreen entity
+    // awareness" below.
+    registerOnscreenEntities()
+
     // Only when you declare @AppShortcutsProvider: lets the system fetch the
     // shortcut parameters now and after every entity cache write. Without it,
     // a phrase with an entity parameter never appears. See "Shortcuts with an
@@ -2051,21 +2055,9 @@ if #available(iOS 17.0, *) {
 }
 ```
 
-**A screen about one entity**: set it when the screen opens.
-
-```dart
-await AppIntents().setOnscreenEntity(
-  'com.example.app.TaskEntity', task.id, title: task.title,
-);
-// when leaving the screen:
-await AppIntents().clearOnscreenEntity();
-```
-
-This puts the entity on an `NSUserActivity`, on the view controller that shows
-Flutter.
-
-**A list or grid**: wrap each item, and the package reports what is visible and
-where, also while someone scrolls.
+Then wrap what shows an entity: each item of a list or grid, or the whole body of
+a screen about one entity. The package reports what is visible and where, also
+while someone scrolls or changes screens.
 
 ```dart
 OnscreenEntityRegion(
@@ -2082,6 +2074,13 @@ with custom drawing,
 If you track positions yourself, call `AppIntents().setOnscreenEntities([...])`
 instead of using the widget.
 
+`AppIntents().setOnscreenEntity(type, id, title:)` puts one entity on an
+`NSUserActivity` instead. It works from iOS 18.2, but does not follow your
+routes: set it each time the screen comes to the front, and call
+`clearOnscreenEntity()` only when no other screen has set one since.
+
+- Only what can be seen is reported. For "share the selected ones" with selected
+  items scrolled away, report them yourself with `setOnscreenEntities`.
 - Siri looks the entity up with its query, so the entity needs a query that can
   answer for that id.
 - An entity with a dual identifier (`@EntityStableId`) is not reported when the

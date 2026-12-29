@@ -133,6 +133,15 @@ public class AppIntentsPlugin: NSObject, FlutterPlugin {
         }
     }
 
+    private static func resolveOnscreenEntity(
+        _ entityIdentifier: String, _ entityId: String
+    ) -> EntityIdentifier? {
+        if onscreenEntityResolver == nil {
+            NSLog("app_intents: call registerOnscreenEntities() in AppDelegate, or Siri cannot find the entities on screen.")
+        }
+        return onscreenEntityResolver?(entityIdentifier, entityId)
+    }
+
     /// Binds the on-screen entity to a current `NSUserActivity` (#56).
     ///
     /// The activity is also set on the Flutter view controller, which is how
@@ -150,7 +159,7 @@ public class AppIntentsPlugin: NSObject, FlutterPlugin {
         }
         activity.targetContentIdentifier = entityId
         if #available(iOS 18.2, *) {
-            activity.appEntityIdentifier = onscreenEntityResolver?(entityIdentifier, entityId)
+            activity.appEntityIdentifier = resolveOnscreenEntity(entityIdentifier, entityId)
         }
         clearOnscreenEntity()
         viewController?.userActivity = activity
@@ -178,7 +187,7 @@ public class AppIntentsPlugin: NSObject, FlutterPlugin {
             guard let entityIdentifier = entity["entityIdentifier"] as? String,
                   let entityId = entity["entityId"] as? String,
                   let bounds = entity["bounds"] as? [Double], bounds.count == 4,
-                  let identifier = onscreenEntityResolver?(entityIdentifier, entityId) else {
+                  let identifier = resolveOnscreenEntity(entityIdentifier, entityId) else {
                 return nil
             }
             return AppEntityUIElement(
