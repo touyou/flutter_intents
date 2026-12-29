@@ -87,12 +87,15 @@ class EntityInfo {
   final bool relevantEntities;
 
   /// The properties an `@EntitySpec(snippet:)` placeholder can name: stored in
-  /// the Swift struct and readable as text.
+  /// the Swift struct, readable as text and free to read without
+  /// authentication.
   Iterable<EntityPropertyInfo> get snippetProperties => properties.where(
     (p) =>
         (p.role == EntityPropertyRole.title ||
             p.role == EntityPropertyRole.subtitle ||
-            p.exposeAsProperty) &&
+            p.exposeAsProperty &&
+                p.authenticationPolicy == null &&
+                authenticationPolicy == null) &&
         const {
           'String',
           'int',

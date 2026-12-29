@@ -193,8 +193,8 @@ class EntityAnalyzer {
           '@EntitySpec(snippet:) on `${element.name}` uses "{$name}", which is '
           'not a field the card can show. Usable: '
           '${names.isEmpty ? '(none)' : names.join(', ')}. A field needs '
-          '@EntityTitle, @EntitySubtitle or @EntityProperty, and the type '
-          'String, int, double or DateTime.',
+          '@EntityTitle, @EntitySubtitle or @EntityProperty without an '
+          'authenticationPolicy, and the type String, int, double or DateTime.',
           element: element,
         );
       }
