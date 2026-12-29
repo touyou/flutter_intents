@@ -96,7 +96,9 @@ class _OnscreenEntityRegionState extends State<OnscreenEntityRegion> {
   static Rect? _visibleBounds(RenderBox box) {
     var bounds = Offset.zero & box.size;
     RenderObject child = box;
-    while (child.parent case final parent? when parent is! RenderView) {
+    while (true) {
+      final parent = child.parent;
+      if (parent == null || parent is RenderView) return bounds;
       if (!parent.paintsChild(child)) return null;
       final transform = Matrix4.identity();
       parent.applyPaintTransform(child, transform);
@@ -106,7 +108,6 @@ class _OnscreenEntityRegionState extends State<OnscreenEntityRegion> {
       if (bounds.isEmpty) return null;
       child = parent;
     }
-    return bounds;
   }
 
   @override
