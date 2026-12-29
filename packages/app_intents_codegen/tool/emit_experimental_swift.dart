@@ -442,6 +442,7 @@ void main(List<String> args) {
     identifier: 'com.example.app.PlaceEntity',
     title: 'Place',
     pluralTitle: 'Places',
+    authenticationPolicy: IntentAuthenticationType.requiresAuthentication,
     enumerable: true,
     indexed: true,
     properties: [
@@ -497,6 +498,8 @@ void main(List<String> args) {
         role: EntityPropertyRole.none,
         exposeAsProperty: true,
         propertyDescription: 'The full text of the guide',
+        authenticationPolicy:
+            IntentAuthenticationType.requiresLocalDeviceAuthentication,
         indexingKey: 'contentDescription',
       ),
     ],

@@ -5,6 +5,8 @@ import 'package:source_gen/source_gen.dart';
 
 import '../generator/placeholders.dart';
 import '../models/entity_info.dart';
+import '../models/intent_info.dart';
+import 'authentication_parser.dart';
 import 'snippet_parser.dart';
 
 /// Type checker for EntitySpec annotation.
@@ -136,6 +138,7 @@ class EntityAnalyzer {
     final properties = _extractProperties(element);
     _validateExport(element, exportAs, properties);
     _validateStableId(element, syncable: syncable, properties: properties);
+    _validateAuthentication(element, properties);
     if (suggestedLimit != null && suggestedLimit <= 0) {
       throw InvalidGenerationSourceError(
         '@EntitySpec(suggestedLimit: $suggestedLimit) on `${element.name}` must '
@@ -173,6 +176,7 @@ class EntityAnalyzer {
       syncable: syncable,
       relevantEntities: relevantEntities,
       suggestedLimit: suggestedLimit,
+      authenticationPolicy: _parsePolicy(annotation),
       snippet: parseSnippet(annotation.getField('snippet'), element),
     );
     _validateSnippet(element, info);
@@ -235,6 +239,36 @@ class EntityAnalyzer {
         '@EntityStableId, which must be a non-nullable String (it becomes the '
         'stable half of SyncableEntityIdentifier<String, String>) but is '
         '`${field.dartType}`.',
+        element: element,
+      );
+    }
+  }
+
+  /// `alwaysAllowed` is the default and cannot weaken an entity's policy, so it
+  /// counts as none.
+  IntentAuthenticationType? _parsePolicy(DartObject annotation) {
+    final policy = parseAuthenticationPolicy(
+      annotation.getField('authenticationPolicy'),
+    );
+    return policy == IntentAuthenticationType.alwaysAllowed ? null : policy;
+  }
+
+  /// Rejects a policy on a field that also leaves the app some other way, where
+  /// nothing would check it.
+  void _validateAuthentication(
+    ClassElement element,
+    List<EntityPropertyInfo> properties,
+  ) {
+    for (final property in properties) {
+      if (property.authenticationPolicy == null) continue;
+      final shown = property.role != EntityPropertyRole.none;
+      if (!shown && property.exportRole == null) continue;
+      throw InvalidGenerationSourceError(
+        '@EntityProperty(authenticationPolicy:) on '
+        '`${element.name}.${property.fieldName}` cannot protect the value: the '
+        'field is also ${shown ? 'part of how the entity is displayed' : 'exported to other apps'}, '
+        'which asks for no authentication. Put the private value in a field of '
+        'its own.',
         element: element,
       );
     }
@@ -417,6 +451,9 @@ class EntityAnalyzer {
               ?.getField('description')
               ?.toStringValue(),
           indexingKey: propAnnotation?.getField('indexingKey')?.toStringValue(),
+          authenticationPolicy: propAnnotation == null
+              ? null
+              : _parsePolicy(propAnnotation),
           exportRole: exportRole,
           isStableId: isStableId,
         ),

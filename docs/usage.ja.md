@@ -1534,7 +1534,7 @@ Swift は `#if APP_INTENTS_WWDC26` で囲まれビルド設定からも切り替
 # マスタースイッチ + 機能選択（カンマ区切り）。マスター OFF なら一切出力しない。
 dart run app_intents_codegen:generate_swift \
   --experimental-wwdc26 \
-  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable,entity-snippet
+  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable,authentication-policy,entity-snippet
 ```
 
 出力された WWDC26 形をコンパイルするには、Xcode のターゲットの **Active Compilation
@@ -1554,6 +1554,7 @@ Conditions**（Swift フラグ）に `APP_INTENTS_WWDC26` を追加します。�
 | `tool` | `@IntentSpec(tool: true)` による `ToolIntent` 準拠 — Siri が呼べるツールになる（27.3 SDK、#200） |
 | `property-description` | `@EntityProperty(description:)` を `@Property(title:description:)` として生成 — そのエンティティは iOS 27.3 以降になる（27.3 SDK、#200） |
 | `generable` | `@GenerableEntitySpec` を `@AppEntity(.generable)` として生成 — Siri が依頼の文から値を埋める（27.3 SDK、#200） |
+| `authentication-policy` | `@EntitySpec` と `@EntityProperty` の `authenticationPolicy` — そのエンティティは iOS 27.3 以降になる（27.3 SDK、#200） |
 | `entity-snippet` | `@EntitySpec(snippet:)` による `SnippetRepresentableEntity` 準拠 — Siri がエンティティを見せるときのカード（27.3 SDK、#202） |
 
 #### 27.3 SDK が必要な機能
@@ -1577,6 +1578,8 @@ Conditions**（Swift フラグ）に `APP_INTENTS_WWDC26` を追加します。�
   も見てください。
 - `@EntityProperty(description:)` を付けると、そのエンティティは iOS 27.3 以降になります。
   [エンティティのプロパティの説明文](#エンティティのプロパティの説明文)を見てください。
+- エンティティやプロパティに `authenticationPolicy` を付けた場合も、そのエンティティは
+  iOS 27.3 以降になります。[プロパティを認証で守る](#プロパティを認証で守る)を見てください。
 - `@GenerableEntitySpec` は、iOS / macOS / visionOS 27.3 では `@AppEntity(.generable)`、
   ほかでは普通の `TransientAppEntity` になります。
   [Siri が値を埋める型](#siri-が値を埋める型)を見てください。
@@ -1632,6 +1635,29 @@ iOS 27.3 以降で、Swift の構造体は格納プロパティが使う API よ
 
 Android では、`@EntityId` / `@EntityTitle` / `@EntitySubtitle` のフィールドに付けた説明文が、
 生成される KDoc の文に置き換わります。フラグは要りません。
+
+#### プロパティを認証で守る
+
+iOS 27.3 からは、システムがプロパティを読む前に認証を求められます:
+
+```dart
+@EntityProperty(
+  title: 'Balance',
+  authenticationPolicy: IntentAuthentication.requiresAuthentication,
+)
+final double balance;
+```
+
+`@EntitySpec(authenticationPolicy:)` を付けると、そのエンティティの `@EntityProperty` 全部の
+最低限になります。プロパティごとに、より厳しくすることもできます。
+
+- この指定を出せないビルドでは、守りたいプロパティはシステムから見えなくなります。
+  `--experimental=authentication-policy`、`APP_INTENTS_WWDC26`、27.3 SDK のどれかが無い
+  ビルドのことです。確認なしで表に出ることはありません。
+- タイトル・サブタイトル・画像はエンティティを見分けるためのもので、いつも表示されます。
+  これらに付けると生成時のエラーになります。人に見せたくない値は入れないでください。
+- 説明文と同じように、この指定が入ったビルドでは、エンティティと、それを受け取る Intent は
+  iOS 27.3 以降だけのものになります。
 
 #### Siri が値を埋める型
 

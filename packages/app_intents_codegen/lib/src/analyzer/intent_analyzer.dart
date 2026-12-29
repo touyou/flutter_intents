@@ -8,6 +8,7 @@ import '../models/intent_info.dart';
 import '../models/snippet_info.dart';
 import '../generator/placeholders.dart';
 import '../models/union_info.dart';
+import 'authentication_parser.dart';
 import 'generable_analyzer.dart';
 import 'snippet_parser.dart';
 import 'union_analyzer.dart';
@@ -102,7 +103,7 @@ class IntentAnalyzer {
     final supportedModes = _parseSupportedModes(
       annotation.getField('supportedModes'),
     );
-    final authenticationPolicy = _parseAuthenticationPolicy(
+    final authenticationPolicy = parseAuthenticationPolicy(
       annotation.getField('authenticationPolicy'),
     );
     final longRunning =
@@ -301,23 +302,6 @@ class IntentAnalyzer {
         ? dartType.substring(0, dartType.length - 1)
         : dartType;
     return _donatablePrimitiveBases.contains(base);
-  }
-
-  /// Parses the `authenticationPolicy` `IntentAuthentication` enum value.
-  IntentAuthenticationType? _parseAuthenticationPolicy(DartObject? field) {
-    if (field == null || field.isNull) {
-      return null;
-    }
-    switch (field.getField('index')?.toIntValue()) {
-      case 0:
-        return IntentAuthenticationType.alwaysAllowed;
-      case 1:
-        return IntentAuthenticationType.requiresAuthentication;
-      case 2:
-        return IntentAuthenticationType.requiresLocalDeviceAuthentication;
-      default:
-        return null;
-    }
   }
 
   /// Parses the `executionTargets` list of `IntentExecutionTarget` enum values.

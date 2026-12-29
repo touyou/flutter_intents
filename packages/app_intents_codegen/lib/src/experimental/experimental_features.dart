@@ -59,6 +59,12 @@ enum ExperimentalFeature {
   /// for `@GenerableEntitySpec`.
   generable('generable'),
 
+  /// Authentication for reading entity properties (iOS 27.3):
+  /// `@Property(authenticationPolicy:)` and `AppEntity.authenticationPolicy`.
+  /// Moves the entity like [propertyDescription]. See
+  /// `docs/adr/0012-entity-property-description.md`.
+  authenticationPolicy('authentication-policy'),
+
   /// Cards for entities (iOS 27.3): `SnippetRepresentableEntity` for
   /// `@EntitySpec(snippet:)`. See `docs/adr/0007-declarative-snippet-view.md`.
   entitySnippet('entity-snippet');
