@@ -1,0 +1,24 @@
+name: Probe Android
+on:
+  push:
+    branches: [claude/project-thread-f18v0m]
+    paths: ['app/android/**', '.github/workflows/probe-android.yml']
+permissions:
+  contents: read
+jobs:
+  ksp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '17', cache: gradle }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.50.0', channel: stable, cache: true }
+      - run: flutter pub get
+        working-directory: app
+      - run: flutter build apk --debug
+        working-directory: app
+      - run: |
+          for f in build/app/generated/ksp/debug/resources/assets/*.xml; do echo "=== $f"; cat $f; done
+        if: always()
+        working-directory: app
