@@ -88,6 +88,11 @@ class EntityProperty {
   /// experimental feature or the 27.3 SDK, does not expose the property to the
   /// system at all, so the value is never shown without the check. With it, the
   /// entity and every intent that takes it need iOS 27.3, as with [description].
+  ///
+  /// It covers what Siri and Shortcuts read from the entity, not what your
+  /// intent returns: protect that with the intent's own `authenticationPolicy`.
+  /// Together with [indexingKey], `@EntityExportField` or `@EntityStableId`, which
+  /// share the value without a check, it is a generation error.
   final IntentAuthentication? authenticationPolicy;
 
   const EntityProperty({

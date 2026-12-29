@@ -519,9 +519,16 @@ void main(List<String> args) {
         role: EntityPropertyRole.none,
         exposeAsProperty: true,
         propertyDescription: 'The full text of the guide',
+        indexingKey: 'contentDescription',
+      ),
+      EntityPropertyInfo(
+        fieldName: 'notes',
+        dartType: 'String?',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Notes',
         authenticationPolicy:
             IntentAuthenticationType.requiresLocalDeviceAuthentication,
-        indexingKey: 'contentDescription',
       ),
     ],
   );

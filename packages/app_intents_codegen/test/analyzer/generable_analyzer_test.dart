@@ -163,6 +163,17 @@ void main() {
       );
     });
 
+    test('rejects authenticationPolicy', () {
+      expect(
+        _analyze(
+          "@EntityProperty(description: 'x', authenticationPolicy: "
+          'IntentAuthentication.requiresAuthentication) '
+          'late final String origin;',
+        ),
+        _throwsMessage('authenticationPolicy'),
+      );
+    });
+
     test('rejects a type Siri cannot fill in', () {
       for (final type in [
         'Duration',

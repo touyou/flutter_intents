@@ -1625,9 +1625,9 @@ to set.
   [Values Siri fills in](#values-siri-fills-in).
 - `@EntitySpec(snippet:)` adds a conformance on 27.3 and leaves the entity as it
   is. See [Cards for entities](#cards-for-entities).
-- An intent that takes a `video` entity, one with property descriptions (or a
-  union with one) or a generable one moves to the 27.3 branch with it, so it never names a type
-  newer than itself. Its App Shortcut goes behind `if #available(iOS 27.3, *)`.
+- An intent that takes a `video` entity, one with property descriptions or an
+  `authenticationPolicy` (or a union with one), or a generable one moves to the
+  27.3 branch with it, so it never names a type newer than itself. Its App Shortcut goes behind `if #available(iOS 27.3, *)`.
 
 ### Siri AI: tools and app skills
 
@@ -1705,12 +1705,17 @@ final double balance;
 `@EntitySpec(authenticationPolicy:)` sets the least that every `@EntityProperty`
 of the entity asks for; a property can ask for more.
 
-- A build that cannot say so leaves the property out of what the system sees. That
-  is any build without `--experimental=authentication-policy`, the
-  `APP_INTENTS_WWDC26` flag or the 27.3 SDK. The value never appears without the
-  check.
-- The title, subtitle and image identify the entity and are always shown, so a
-  policy on one of them is a generation error. Keep private values out of them.
+- A build that lacks any one of `--experimental=authentication-policy`, the
+  `APP_INTENTS_WWDC26` flag and the 27.3 SDK cannot ask for authentication, so it
+  leaves the property out of what the system sees. The value never appears
+  without the check.
+- The id, title, subtitle and image identify the entity and are always there.
+  Keep private values out of them.
+- A policy on one of those is a generation error, and so is protecting a field
+  that has an `indexingKey`, `@EntityExportField` or `@EntityStableId`: Spotlight,
+  other apps and the identifier hold the value without any check.
+- The policy covers what the system reads from the entity. For what an intent
+  returns, set `@IntentSpec(authenticationPolicy:)` too.
 - Like a description, a policy moves the entity, and every intent that takes it,
   to iOS 27.3 in the builds that have it.
 
