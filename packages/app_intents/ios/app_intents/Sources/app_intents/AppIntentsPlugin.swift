@@ -1,3 +1,4 @@
+import AppIntents
 import Flutter
 import UIKit
 
@@ -8,6 +9,9 @@ import UIKit
 public class AppIntentsPlugin: NSObject, FlutterPlugin {
     /// The method channel for communicating with Dart.
     private var channel: FlutterMethodChannel?
+
+    /// Reaches the view controller showing Flutter.
+    private var registrar: FlutterPluginRegistrar?
 
     /// Shared instance for accessing from App Intents.
     public static var shared: AppIntentsPlugin?
@@ -64,17 +68,19 @@ public class AppIntentsPlugin: NSObject, FlutterPlugin {
     public static var intentValueRequestForwarder:
         (@Sendable (String, String) async throws -> Any?)?
 
-    /// Applies the iOS 26+ `appEntityIdentifier` AppEntity association to an
-    /// onscreen `NSUserActivity` (#56). Wired in AppDelegate, where the concrete
-    /// entity type is known (the association needs
-    /// `EntityIdentifier(for: Entity.self, identifier:)`). When unset, the
-    /// activity still carries `targetContentIdentifier` (Handoff/Spotlight) but
-    /// no AppEntity association. Parameters: `(activity, entityIdentifier, entityId)`.
-    public static var onscreenEntityBinder:
-        ((NSUserActivity, String, String) -> Void)?
+    /// Resolves an entity Dart names by strings to the system's identifier (#56).
+    ///
+    /// `EntityIdentifier(for:identifier:)` needs the concrete entity type, which
+    /// only the app target knows. The generated `registerOnscreenEntities()`
+    /// sets this. Parameters: `(entityIdentifier, entityId)`.
+    public static var onscreenEntityResolver:
+        ((String, String) -> EntityIdentifier?)?
 
     /// The currently-active onscreen user activity (#56).
     private static var currentOnscreenActivity: NSUserActivity?
+
+    /// The view controller holding [currentOnscreenActivity].
+    private static weak var onscreenViewController: UIViewController?
 
     // MARK: - App Shortcut parameters (#149)
 
@@ -129,29 +135,68 @@ public class AppIntentsPlugin: NSObject, FlutterPlugin {
 
     /// Binds the on-screen entity to a current `NSUserActivity` (#56).
     ///
-    /// Uses stable APIs (`becomeCurrent`, `targetContentIdentifier`). The
-    /// iOS 26+ AppEntity association is applied by [onscreenEntityBinder] when
-    /// wired in AppDelegate. Must run on the main thread (Flutter method-channel
-    /// handlers already do).
+    /// The activity is also set on the Flutter view controller, which is how
+    /// UIKit ties it to what is on screen. Must run on the main thread (Flutter
+    /// method-channel handlers already do).
     static func setOnscreenEntity(
         entityIdentifier: String,
         entityId: String,
-        title: String?
+        title: String?,
+        in viewController: UIViewController?
     ) {
         let activity = NSUserActivity(activityType: "app_intents.onscreen.\(entityIdentifier)")
         if let title = title {
             activity.title = title
         }
         activity.targetContentIdentifier = entityId
-        onscreenEntityBinder?(activity, entityIdentifier, entityId)
+        if #available(iOS 18.2, *) {
+            activity.appEntityIdentifier = onscreenEntityResolver?(entityIdentifier, entityId)
+        }
+        clearOnscreenEntity()
+        viewController?.userActivity = activity
         activity.becomeCurrent()
         currentOnscreenActivity = activity
+        onscreenViewController = viewController
     }
 
     /// Clears the current onscreen user activity (#56).
     static func clearOnscreenEntity() {
         currentOnscreenActivity?.resignCurrent()
+        if let activity = currentOnscreenActivity, onscreenViewController?.userActivity === activity {
+            onscreenViewController?.userActivity = nil
+        }
         currentOnscreenActivity = nil
+    }
+
+    /// Replaces the entities the system can find inside the Flutter view (#56).
+    ///
+    /// Flutter draws the whole UI in one view, so there is no view per item to
+    /// annotate. UIKit asks this provider where each entity is instead.
+    static func setOnscreenEntities(_ entities: [[String: Any]], in view: UIView?) {
+        guard #available(iOS 18.4, *), let view else { return }
+        let elements = entities.compactMap { entity -> AppEntityUIElement? in
+            guard let entityIdentifier = entity["entityIdentifier"] as? String,
+                  let entityId = entity["entityId"] as? String,
+                  let bounds = entity["bounds"] as? [Double], bounds.count == 4,
+                  let identifier = onscreenEntityResolver?(entityIdentifier, entityId) else {
+                return nil
+            }
+            return AppEntityUIElement(
+                identifier: identifier,
+                bounds: CGRect(x: bounds[0], y: bounds[1], width: bounds[2], height: bounds[3]),
+                state: .init(isSelected: entity["isSelected"] as? Bool ?? false))
+        }
+        view.appEntityUIElementProvider = elements.isEmpty ? nil : { _, context in
+            elements.filter { element in
+                context.requests.contains { request in
+                    switch request {
+                    case .selected: return element.state.isSelected
+                    case .visible(let rect): return element.bounds.intersects(rect)
+                    @unknown default: return false
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Storage Configuration
@@ -244,6 +289,7 @@ public class AppIntentsPlugin: NSObject, FlutterPlugin {
         let channel = FlutterMethodChannel(name: "app_intents", binaryMessenger: registrar.messenger())
         let instance = AppIntentsPlugin()
         instance.channel = channel
+        instance.registrar = registrar
         registrar.addMethodCallDelegate(instance, channel: channel)
 
         let eventChannel = FlutterEventChannel(name: "app_intents/pending_actions", binaryMessenger: registrar.messenger())
@@ -399,11 +445,6 @@ public class AppIntentsPlugin: NSObject, FlutterPlugin {
                 }
             }
         case "setOnscreenEntity":
-            // #56 PoC: bind the current screen's primary entity to an
-            // NSUserActivity. The user-activity lifecycle below uses stable
-            // APIs; the iOS-26 `appEntityIdentifier` AppEntity association is
-            // wired via the onscreenEntityBinder forwarder (set in AppDelegate)
-            // because it needs the concrete entity type. See ADR 0004.
             guard let args = call.arguments as? [String: Any],
                   let entityIdentifier = args["entityIdentifier"] as? String,
                   let entityId = args["entityId"] as? String else {
@@ -414,10 +455,19 @@ public class AppIntentsPlugin: NSObject, FlutterPlugin {
             Self.setOnscreenEntity(
                 entityIdentifier: entityIdentifier,
                 entityId: entityId,
-                title: title)
+                title: title,
+                in: registrar?.viewController)
             result(nil)
         case "clearOnscreenEntity":
             Self.clearOnscreenEntity()
+            result(nil)
+        case "setOnscreenEntities":
+            guard let args = call.arguments as? [String: Any],
+                  let entities = args["entities"] as? [[String: Any]] else {
+                result(FlutterError(code: "INVALID_ARGS", message: "entities is required", details: nil))
+                return
+            }
+            Self.setOnscreenEntities(entities, in: registrar?.viewController?.view)
             result(nil)
         case "reportIntentProgress":
             // #130: Dart -> Swift. The generated long-running perform() opened

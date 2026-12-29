@@ -57,7 +57,11 @@ enum ExperimentalFeature {
 
   /// Entities Siri fills in from a request (iOS 27.3): `@AppEntity(.generable)`
   /// for `@GenerableEntitySpec`.
-  generable('generable');
+  generable('generable'),
+
+  /// Cards for entities (iOS 27.3): `SnippetRepresentableEntity` for
+  /// `@EntitySpec(snippet:)`. See `docs/adr/0007-declarative-snippet-view.md`.
+  entitySnippet('entity-snippet');
 
   const ExperimentalFeature(this.flag);
 

@@ -963,6 +963,38 @@ For a `{result.…}` intent the generated Dart returns the handler's value
 `toJson()`, or `null`) instead of discarding it. Handlers for every other
 intent are unaffected.
 
+#### Cards for entities
+
+Siri also shows entities by themselves, for example to confirm which task you
+mean. By default it uses the title, subtitle and image. With the 27.3 SDK
+`@EntitySpec(snippet:)` replaces them with a card, from the same template:
+
+```dart
+@EntitySpec(
+  identifier: 'com.example.app.TaskEntity',
+  title: 'Task',
+  pluralTitle: 'Tasks',
+  snippet: SnippetTemplate(
+    title: '{title}',
+    systemImageName: 'checklist',
+    rows: [SnippetRow(label: 'Due', value: '{dueDate}')],
+  ),
+)
+```
+
+Placeholders name the entity's own fields: `@EntityTitle`, `@EntitySubtitle` and
+`@EntityProperty` fields of type `String`, `int`, `double` or `DateTime`.
+`{result.key}` does not apply, because no intent has run.
+
+- Generate with `--experimental=entity-snippet` (see
+  [Enabling experimental generation](#enabling-experimental-generation)). The
+  entity keeps working below iOS 27.3, with its title, subtitle and image.
+- The system draws the card ahead of time and can show it while the app is not
+  running, outside the app. Put in it only what may be seen there.
+- Where Siri has room for a compact card only, it shows the title, subtitle and
+  image instead.
+- Tapping the card opens the app.
+
 Row labels are literal, so they localize through the String Catalog; values are
 interpolated per run. Anything richer than this layout belongs in the app
 itself — open it with `openAppWhenRun` instead.
@@ -1539,7 +1571,7 @@ can also toggle it from build settings. Existing stable output is unchanged.
 # Master switch + select features (comma-separated). Master OFF → nothing emitted.
 dart run app_intents_codegen:generate_swift \
   --experimental-wwdc26 \
-  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable
+  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable,entity-snippet
 ```
 
 To actually compile the emitted WWDC26 form, add `APP_INTENTS_WWDC26` to your
@@ -1559,11 +1591,12 @@ enables experimental codegen but hasn't set the flag still builds.
 | `tool` | `ToolIntent` conformance for `@IntentSpec(tool: true)` — the intent becomes a tool Siri can call (27.3 SDK, #200) |
 | `property-description` | `@Property(title:description:)` for `@EntityProperty(description:)` — moves that entity to iOS 27.3 (27.3 SDK, #200) |
 | `generable` | `@AppEntity(.generable)` for `@GenerableEntitySpec` — a value Siri fills in from the request (27.3 SDK, #200) |
+| `entity-snippet` | `SnippetRepresentableEntity` for `@EntitySpec(snippet:)` — the card Siri shows for one entity (27.3 SDK, #202) |
 
 #### Features that need the 27.3 SDK
 
-The `video` schema domain, `ToolIntent`, property descriptions and generable
-entities are new in the iOS 27.3 SDK. Their generated form is wrapped in `#if APP_INTENTS_WWDC26 && canImport(AppIntents,
+The `video` schema domain, `ToolIntent`, property descriptions, generable
+entities and entity cards are new in the iOS 27.3 SDK. Their generated form is wrapped in `#if APP_INTENTS_WWDC26 && canImport(AppIntents,
 _version: 301.2)`: the second half is true from the 27.3 SDK on (27.2 ships
 AppIntents 301.1, and both use the same Swift compiler, so `compiler(>=)` can't
 tell them apart). On an older SDK the stable form compiles, with no extra flag
@@ -1572,15 +1605,19 @@ to set.
 - `@IntentSpec(tool: true)` adds `extension <Intent>: ToolIntent {}` on iOS,
   macOS and visionOS 27.3 (not watchOS or tvOS). The struct itself is
   unchanged, so it keeps working as a normal intent everywhere. It needs the
-  FlutterBridge (background) mode, and it is rejected with `schema`: combining
-  a primary-domain schema with `ToolIntent` makes the build drop the target's
-  App Intents metadata. See
+  FlutterBridge (background) mode. With `schema` it works only for schemas that
+  Siri does not call itself (`books`, `browser`, `files`, `journal`,
+  `presentation`, `reader`, `spreadsheet`, `whiteboard` and `wordProcessor`);
+  others are rejected, because the build would drop the target's App Intents
+  metadata. See
   [Siri AI: tools and app skills](#siri-ai-tools-and-app-skills).
 - `@EntityProperty(description:)` moves its entity to iOS 27.3. See
   [Describing entity properties](#describing-entity-properties).
 - `@GenerableEntitySpec` becomes `@AppEntity(.generable)` on iOS, macOS and
   visionOS 27.3, and a plain `TransientAppEntity` elsewhere. See
   [Values Siri fills in](#values-siri-fills-in).
+- `@EntitySpec(snippet:)` adds a conformance on 27.3 and leaves the entity as it
+  is. See [Cards for entities](#cards-for-entities).
 - An intent that takes a `video` entity, one with property descriptions (or a
   union with one) or a generable one moves to the 27.3 branch with it, so it never names a type
   newer than itself. Its App Shortcut goes behind `if #available(iOS 27.3, *)`.
@@ -1682,8 +1719,10 @@ directive too, and import it from the intent's file.
   already stores, take an `@EntitySpec` entity, so Siri looks it up instead of
   making it up.
 - Every `@EntityProperty` needs a `description`. The type is `String`, `int`,
-  `double`, `bool`, `DateTime` or an `@EnumSpec` enum, nullable or not. Lists,
-  nested generable classes and `@EntitySpec` entities are not supported yet.
+  `double`, `bool`, `DateTime`, an `@EnumSpec` enum, another
+  `@GenerableEntitySpec` class, or a `List` of one of them, nullable or not. A
+  class cannot contain itself, and `@EntitySpec` entities are not supported:
+  take them as their own `@IntentParam`.
 - Siri can get a value wrong. Check it in the handler, as you would any input.
 - The intent has to use the FlutterBridge (background) mode.
 - With `--experimental=generable`, a build with `APP_INTENTS_WWDC26` set and the
@@ -1743,37 +1782,72 @@ only, not in the Simulator. Details:
 ### App Schema (#49) — using the catalog
 
 Pass a schema so Siri/Apple Intelligence understands your entity/intent in a
-known vocabulary. The library ships a typed catalog so you don't hand-write
-magic strings:
+known vocabulary:
 
 ```dart
-import 'package:app_intents_annotations/app_intents_annotations.dart';
-
 @EntitySpec(
-  identifier: 'com.example.app.MessageEntity',
-  title: 'Message',
-  pluralTitle: 'Messages',
-  schema: AppSchemas.messages.message, // == 'messages.message'
+  identifier: 'com.example.app.BoardEntity',
+  title: 'Board',
+  pluralTitle: 'Boards',
+  schema: 'whiteboard.board',
 )
-class MessageEntitySpec extends EntitySpecBase<Message> { /* ... */ }
+class BoardEntitySpec extends EntitySpecBase<Board> {
+  @EntityId()
+  final String id;
+
+  @EntityTitle()
+  final String title;
+
+  @EntityProperty(title: 'Created')
+  final DateTime creationDate;
+
+  @EntityProperty(title: 'Modified')
+  final DateTime lastModificationDate;
+
+  BoardEntitySpec({
+    required this.id,
+    required this.title,
+    required this.creationDate,
+    required this.lastModificationDate,
+  });
+}
 
 @IntentSpec(
-  identifier: 'com.example.app.sendMessage',
-  title: 'Send Message',
-  schema: AppSchemas.messages.sendMessage,
+  identifier: 'com.example.app.renameBoard',
+  title: 'Rename Board',
+  schema: 'whiteboard.updateBoard',
 )
-class SendMessageIntentSpec extends IntentSpecBase { /* ... */ }
+class RenameBoardIntentSpec extends IntentSpecBase {
+  @IntentParam(title: 'Board', entityType: 'BoardEntitySpec')
+  final String target;
+
+  @IntentParam(title: 'Title', isOptional: true)
+  final String? title;
+
+  RenameBoardIntentSpec({required this.target, this.title});
+}
 ```
 
-- `AppSchemaDomain` enumerates the known iOS 27 domains (`messages`, `mail`,
-  `photos`, `calendar`, `maps`, `imageGeneration`, `visualIntelligence`, …).
-- `AppSchemas.<domain>.<schema>` exposes verified identifiers (currently
-  `messages`, `mail`, `photos`, `system`, `video`; more added over time).
-  `video` (iOS / tvOS / visionOS 27.3) is compiled only against a 27.3 SDK;
-  see [Features that need the 27.3 SDK](#features-that-need-the-273-sdk).
-- The catalog is **not exhaustive** — the system matches by raw string, so any
-  `'domain.schema'` value works. For a schema the catalog doesn't name yet:
-  `schema: AppSchemas.of(AppSchemaDomain.calendar, 'event')` → `'calendar.event'`.
+The field names are the schema's, not yours to choose. Each schema has a page in
+[Apple's documentation](https://developer.apple.com/documentation/appintents/app-schema-domains)
+that lists the properties or parameters it asks for. `generate_swift` compares
+your declaration with a copy of those lists and prints a warning that names what
+is missing. Take it seriously: Swift compiles without the missing member, and the
+build stops only at its last step, when Xcode exports the App Intents metadata
+(`Missing required property 'title' from AppSchemaEntity 'video.movie'`).
+
+- Many schemas ask for something this package cannot generate yet: a list of
+  text or files, `AttributedString`, a person, an entity property that holds
+  another entity, an intent that returns a value, or one that conforms to
+  `OpenIntent` or `DeleteIntent`. The warning says "not supported by this
+  package" for those. Leave `schema:` off until then; the intent still works in
+  Shortcuts.
+- `AppSchemas.<domain>.<schema>` names the common ones in `messages`, `mail`,
+  `photos`, `system` and `video`, and any `'domain.schema'` string works. Being
+  in the catalog says that the name is right, not that the schema can be
+  satisfied today: `messages.message` and most of `video` cannot.
+- `video` (iOS / tvOS / visionOS 27.3) is compiled only against a 27.3 SDK; see
+  [Features that need the 27.3 SDK](#features-that-need-the-273-sdk).
 
 #### iOS 17 → iOS 27 schema renames
 
@@ -1784,15 +1858,6 @@ the older identifier yourself.
 | iOS 17 raw string | iOS 27 catalog accessor                |
 |-------------------|----------------------------------------|
 | `system.search`   | `AppSchemas.system.searchInApp`        |
-
-```dart
-@IntentSpec(
-  identifier: 'com.example.app.search',
-  title: 'Search',
-  schema: AppSchemas.system.searchInApp, // == 'system.searchInApp' (iOS 27)
-)
-class SearchInAppIntentSpec extends IntentSpecBase { /* ... */ }
-```
 
 ### Cross-app entity export (#54)
 
@@ -2041,8 +2106,17 @@ existing query path (which is what reaches Dart) and hands the result to
 
 ### Onscreen entity awareness (#56)
 
-Bind the primary entity shown on screen to an `NSUserActivity` so Siri can
-resolve "this". Call as the user navigates:
+Tell Siri which entities your screen shows, so that "this" or "the second one"
+finds them. It uses stable APIs (iOS 18.2 / 18.4), so it needs no experimental
+flag. Call the generated registration once in `AppDelegate`:
+
+```swift
+if #available(iOS 17.0, *) {
+  registerOnscreenEntities()
+}
+```
+
+**A screen about one entity**: set it when the screen opens.
 
 ```dart
 await AppIntents().setOnscreenEntity(
@@ -2052,11 +2126,32 @@ await AppIntents().setOnscreenEntity(
 await AppIntents().clearOnscreenEntity();
 ```
 
-This scaffold uses stable APIs (`becomeCurrent` / `targetContentIdentifier`).
-The iOS 26+ `appEntityIdentifier` AppEntity association needs the concrete
-entity type and is wired in `AppDelegate` (see native wiring); on-device
-verification is recommended before relying on it. Per-view annotation
-(`.appEntityIdentifier`) is **not supported** for Flutter (no SwiftUI view tree).
+This puts the entity on an `NSUserActivity`, on the view controller that shows
+Flutter.
+
+**A list or grid**: wrap each item, and the package reports what is visible and
+where, also while someone scrolls.
+
+```dart
+OnscreenEntityRegion(
+  entityIdentifier: 'com.example.app.TaskEntity',
+  entityId: task.id,
+  isSelected: task.id == selectedId,
+  child: TaskTile(task: task),
+)
+```
+
+Flutter draws everything in one view, so this uses the API Apple has for views
+with custom drawing,
+[`appEntityUIElementProvider`](https://developer.apple.com/documentation/uikit/uiview/appentityuielementprovider).
+If you track positions yourself, call `AppIntents().setOnscreenEntities([...])`
+instead of using the widget.
+
+- Siri looks the entity up with its query, so the entity needs a query that can
+  answer for that id.
+- An entity with a dual identifier (`@EntityStableId`) is not reported when the
+  `donation` feature is on.
+- Siri resolving "this" has not been confirmed on a device yet.
 
 ### Native wiring for experimental bridges
 
@@ -2118,14 +2213,6 @@ AppIntentsPlugin.intentDonationForwarder = { id, params in
 // Register each intent's generated donator (one call per donatable intent):
 if #available(iOS 17.0, *) {
   registerCreateTaskIntentSpecDonator()
-}
-
-// #56 onscreen association: set appEntityIdentifier from the concrete entity type.
-if #available(iOS 26.0, *) {
-  AppIntentsPlugin.onscreenEntityBinder = { activity, entityIdentifier, entityId in
-    // Map entityIdentifier → your concrete AppEntity type, then:
-    // activity.appEntityIdentifier = EntityIdentifier(for: SongEntity.self, identifier: entityId)
-  }
 }
 #endif
 ```

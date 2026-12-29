@@ -60,9 +60,11 @@ xcrun --sdk "$SDK" swiftc -target "$TARGET" -emit-module -module-name AppIntents
 # generated Swift touches. Keep it in step with AppIntentsPlugin — a signature
 # change there that is not mirrored here would let broken output pass.
 cat > "$WORK/app_intents_stub.swift" <<'SWIFT'
+import AppIntents
 import Foundation
 
 public class AppIntentsPlugin {
+    public static var onscreenEntityResolver: ((String, String) -> EntityIdentifier?)?
     public static func getCached(forKey key: String) -> Any? { nil }
     public static func setPendingAction(identifier: String, params: [String: Any]) {}
     public static func registerShortcutParameterUpdater(

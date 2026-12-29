@@ -6,6 +6,10 @@ Past entries are a record: the current rules live in `CLAUDE.md` (agent guide),
 "Completed", newest first.
 
 ## Completed
+- **Onscreen awareness (#56, ADR 0004, 2026-12-30)**
+  - `registerOnscreenEntities()` is generated whenever there are entities and gives the plugin a resolver from Dart's strings to `EntityIdentifier`. It replaces the hand-written `AppIntentsPlugin.onscreenEntityBinder`. `setOnscreenEntity` now sets `NSUserActivity.appEntityIdentifier` and puts the activity on the Flutter view controller.
+  - `OnscreenEntityRegion` / `setOnscreenEntities` report the entities in a list through `UIView.appEntityUIElementProvider`. ADR 0004 had ruled per-item annotation out because it only looked at the SwiftUI modifiers.
+  - Not verified: Siri resolving "this" on a device.
 - **Siri AI, part 3: generable entities (#200, 2026-12-28)**
   - `@GenerableEntitySpec` on a plain class → `@AppEntity(.generable)` on a `TransientAppEntity` behind `generable`, with the plain `TransientAppEntity` (iOS 16+) as the `#else`. It reaches the generators through the intent parameter that takes it (`IntentParamInfo.generableInfo`, like a union), so a class no intent uses is not emitted in Swift or Kotlin.
   - `video` is missing on macOS and watchOS, `.generable` on watchOS and tvOS, so one intent can need both. The 27.3 gate is now a set of excluded platforms merged over everything the declaration names (`_mergeExclusions`).
@@ -210,15 +214,13 @@ hardware this repo's verification cannot reach:
 
 | Issue | Why the Simulator can't settle it |
 |---|---|
-| #56 | ADR 0004 gates the `NSUserActivity.appEntityIdentifier` auto-wiring on an on-device PoC of Siri's "this" resolution |
+| #56 | The code is in place; only Siri on a device can show that it resolves "this" to the entity |
 | #58 | `VisualIntelligence.framework` is in the **device** SDK only, so `#if canImport(VisualIntelligence)` is false in every Simulator build and the visual query never enters the binary |
 
 **Not verified on device yet** (the code landed, the behaviour has not been seen):
 Smart Stack surfacing of a donated `RelevantIntent` (#55/ADR 0009), Siri's
 progress UI for a long-running intent and the actual `IntentCancellationReason`
 strings (#130), and the system prompt a `requestValue` raises (#131).
-
-**Locked NO-GO**: SwiftUI `.appEntityIdentifier(forSelectionType:)` per-row list annotation (ADR 0004). Flutter renders to a single `FlutterView` canvas; per-row PlatformView embedding is architecturally infeasible. Screen-level association via `setOnscreenEntity` / `clearOnscreenEntity` is the substitute.
 
 **Closed as impossible, not deferred**: `IntentCurrencyAmount` (and `IntentFile`,
 `EntityCollection`) as an entity **export** type. `ValueRepresentation(exporting:)`

@@ -20,6 +20,12 @@ class GenerableInfo {
     required this.properties,
   });
 
+  /// This class, followed by the ones its properties hold.
+  Iterable<GenerableInfo> get withNested => [
+    this,
+    for (final p in properties) ...?p.generable?.withNested,
+  ];
+
   @override
   bool operator ==(Object other) =>
       other is GenerableInfo &&
@@ -56,8 +62,11 @@ class GenerablePropertyInfo {
   /// What the property holds, in words Siri can match to a request.
   final String description;
 
-  /// The case names when [dartType] is an `@EnumSpec` enum, otherwise null.
+  /// The case names when [elementType] is an `@EnumSpec` enum, otherwise null.
   final List<String>? enumCases;
+
+  /// The class when [elementType] is a `@GenerableEntitySpec`, otherwise null.
+  final GenerableInfo? generable;
 
   const GenerablePropertyInfo({
     required this.fieldName,
@@ -65,6 +74,7 @@ class GenerablePropertyInfo {
     required this.title,
     required this.description,
     this.enumCases,
+    this.generable,
   });
 
   /// Whether the value may be missing.
@@ -74,6 +84,14 @@ class GenerablePropertyInfo {
   String get baseType =>
       isNullable ? dartType.substring(0, dartType.length - 1) : dartType;
 
+  /// Whether the property holds several values.
+  bool get isList => baseType.startsWith('List<');
+
+  /// The type of one value: `T` for a `List<T>`, otherwise [baseType].
+  String get elementType => isList
+      ? baseType.substring('List<'.length, baseType.length - 1)
+      : baseType;
+
   @override
   bool operator ==(Object other) =>
       other is GenerablePropertyInfo &&
@@ -81,7 +99,8 @@ class GenerablePropertyInfo {
       other.dartType == dartType &&
       other.title == title &&
       other.description == description &&
-      _nullableListEquals(other.enumCases, enumCases);
+      _nullableListEquals(other.enumCases, enumCases) &&
+      other.generable == generable;
 
   @override
   int get hashCode => Object.hash(
@@ -90,12 +109,14 @@ class GenerablePropertyInfo {
     title,
     description,
     enumCases == null ? null : Object.hashAll(enumCases!),
+    generable,
   );
 
   @override
   String toString() =>
       'GenerablePropertyInfo(fieldName: $fieldName, dartType: $dartType, '
-      'title: $title, description: $description, enumCases: $enumCases)';
+      'title: $title, description: $description, enumCases: $enumCases, '
+      'generable: $generable)';
 }
 
 bool _nullableListEquals<T>(List<T>? a, List<T>? b) {

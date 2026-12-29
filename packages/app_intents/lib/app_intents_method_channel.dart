@@ -483,6 +483,17 @@ class MethodChannelAppIntents extends AppIntentsPlatform {
   }
 
   @override
+  Future<void> setOnscreenEntities(List<OnscreenEntity> entities) async {
+    try {
+      await methodChannel.invokeMethod('setOnscreenEntities', {
+        'entities': [for (final entity in entities) entity.toMap()],
+      });
+    } on MissingPluginException {
+      // Onscreen awareness is iOS-specific.
+    }
+  }
+
+  @override
   Future<void> updateAppShortcutParameters() async {
     try {
       await methodChannel.invokeMethod('updateAppShortcutParameters');

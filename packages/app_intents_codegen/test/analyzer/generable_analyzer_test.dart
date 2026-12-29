@@ -18,6 +18,20 @@ Future<GenerableInfo?> _analyze(
 
     enum Plain { a }
 
+    class PlainClass {}
+
+    @GenerableEntitySpec(title: 'Passenger')
+    class Passenger {
+      @EntityProperty(description: 'As written on the ticket')
+      late final String name;
+    }
+
+    @GenerableEntitySpec(title: 'Loop')
+    class Loop {
+      @EntityProperty(description: 'x')
+      late final List<Loop>? next;
+    }
+
     @GenerableEntitySpec($annotation)
     class FlightSearch {
       $fields
@@ -98,8 +112,51 @@ void main() {
       );
     });
 
+    test('reads lists and nested classes', () async {
+      final info = await _analyze('''
+        @EntityProperty(description: 'IATA codes')
+        late final List<String> stops;
+        @EntityProperty(description: 'The acceptable classes')
+        late final List<Cabin>? cabins;
+        @EntityProperty(description: 'Who booked')
+        late final Passenger booker;
+        @EntityProperty(description: 'Everyone who flies')
+        late final List<Passenger> passengers;
+      ''');
+      final [stops, cabins, booker, passengers] = info!.properties;
+
+      expect(stops.isList, isTrue);
+      expect(stops.elementType, 'String');
+      expect(cabins.isNullable, isTrue);
+      expect(cabins.enumCases, ['economy', 'business']);
+      expect(booker.isList, isFalse);
+      expect(booker.generable?.className, 'Passenger');
+      expect(passengers.elementType, 'Passenger');
+      expect(passengers.generable, booker.generable);
+      expect(info.withNested.map((g) => g.className), [
+        'FlightSearch',
+        'Passenger',
+        'Passenger',
+      ]);
+    });
+
+    test('rejects a class nested in itself', () {
+      expect(
+        _analyze("@EntityProperty(description: 'x') late final Loop v;"),
+        _throwsMessage('puts `Loop` inside itself'),
+      );
+    });
+
     test('rejects a type Siri cannot fill in', () {
-      for (final type in ['List<String>', 'Duration', 'Plain']) {
+      for (final type in [
+        'Duration',
+        'Plain',
+        'PlainClass',
+        'List<Duration>',
+        'List<String?>',
+        'List<List<String>>',
+        'Map<String, String>',
+      ]) {
         expect(
           _analyze("@EntityProperty(description: 'x') late final $type v;"),
           _throwsMessage('Siri cannot fill in'),

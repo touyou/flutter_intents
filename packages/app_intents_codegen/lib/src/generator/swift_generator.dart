@@ -5,6 +5,7 @@ import '../models/entity_info.dart';
 import '../models/enum_info.dart';
 import '../models/generable_info.dart';
 import '../models/intent_info.dart';
+import '../models/snippet_info.dart';
 import '../models/union_info.dart';
 import 'placeholders.dart';
 import 'static_image.dart';
@@ -127,7 +128,7 @@ class SwiftGenerator {
     buffer.writeln();
 
     if (info.snippet != null) {
-      _writeSnippetView(buffer, info);
+      _writeSnippetView(buffer, _snippetViewName(info), info.snippet!);
       buffer.writeln();
       buffer.writeln();
     }
@@ -1130,16 +1131,17 @@ class SwiftGenerator {
     return result;
   }
 
-  /// Writes the SwiftUI view backing an intent's snippet card.
+  /// Writes the SwiftUI view backing a snippet card.
   ///
   /// The layout is fixed (optional symbol, title, optional subtitle, labelled
   /// rows) and the dynamic parts arrive as stored `String` properties, so no
-  /// shared runtime type is needed and each intent's view is self-contained.
-  /// Row labels stay literal so they localize through the String Catalog.
-  void _writeSnippetView(StringBuffer buffer, IntentInfo info) {
-    final snippet = info.snippet!;
-    final name = _snippetViewName(info);
-
+  /// shared runtime type is needed and each view is self-contained. Row labels
+  /// stay literal so they localize through the String Catalog.
+  void _writeSnippetView(
+    StringBuffer buffer,
+    String name,
+    SnippetInfo snippet,
+  ) {
     buffer.writeln('@available(iOS 17.0, *)');
     buffer.writeln('struct $name: View {');
     buffer.writeln('${_indent}let snippetTitle: String');
@@ -1186,6 +1188,59 @@ class SwiftGenerator {
     buffer.writeln('$i2.padding()');
     buffer.writeln('$_indent}');
     buffer.write('}');
+  }
+
+  /// Writes the card of an `@EntitySpec(snippet:)` entity.
+  ///
+  /// Only the standard family is declared: the system shows the display
+  /// representation for the compact one, which is a title, subtitle and image
+  /// already.
+  void _writeEntitySnippetExtension(StringBuffer buffer, EntityInfo info) {
+    final snippet = info.snippet!;
+    final view = '${info.className}SnippetView';
+    final byName = {for (final p in info.snippetProperties) p.fieldName: p};
+    String text(String template) =>
+        '"${substitutePlaceholders(_swiftLiteral(template), (name) => '\\(${_entityText(byName[name]!)})')}"';
+
+    buffer.writeln(
+      '#if ${_sdk273ConditionExcluding(_entityExclusions(info) ?? const {})}',
+    );
+    _writeSnippetView(buffer, view, snippet);
+    buffer.writeln();
+    buffer.writeln();
+    buffer.writeln('@available(iOS 27.3, *)');
+    buffer.writeln('extension ${info.className}: SnippetRepresentableEntity {');
+    buffer.writeln(
+      '${_indent}static var snippet: some EntitySnippetContent<${info.className}> {',
+    );
+    buffer.writeln(
+      '${_indent * 2}CardSnippet(supportedFamilies: [.standard]) { entity, _ in',
+    );
+    buffer.writeln('${_indent * 3}$view(');
+    final args = [
+      'snippetTitle: ${text(snippet.title)}',
+      if (snippet.subtitle case final subtitle?)
+        'snippetSubtitle: ${text(subtitle)}',
+      for (final (i, row) in snippet.rows.indexed)
+        'rowValue$i: ${text(row.value)}',
+    ];
+    buffer.writeln('${_indent * 4}${args.join(',\n${_indent * 4}')}');
+    buffer.writeln('${_indent * 3})');
+    buffer.writeln('${_indent * 2}}');
+    buffer.writeln('$_indent}');
+    buffer.writeln('}');
+    buffer.write('#endif');
+  }
+
+  /// The text of an entity property, empty when it has no value.
+  String _entityText(EntityPropertyInfo property) {
+    final nullable = property.dartType.endsWith('?');
+    final value = 'entity.${property.fieldName}';
+    return switch (property.dartType.replaceAll('?', '')) {
+      'String' => nullable ? '$value ?? ""' : value,
+      'int' => nullable ? '$value.map(String.init) ?? ""' : value,
+      _ => nullable ? '$value?.formatted() ?? ""' : '$value.formatted()',
+    };
   }
 
   /// The Swift local holding the string form of `{result.<key>}`.
@@ -1561,6 +1616,9 @@ class SwiftGenerator {
         info.exportAs != EntityExportKind.person) {
       buffer.writeln('import AppIntentsBridge');
     }
+    if (_showsEntitySnippet(info)) {
+      buffer.writeln('import SwiftUI');
+    }
     buffer.writeln();
 
     // Entity body
@@ -1633,6 +1691,12 @@ class SwiftGenerator {
       buffer.writeln();
       buffer.writeln();
       _writeValueRepresentationExtension(buffer, info);
+    }
+
+    if (_showsEntitySnippet(info)) {
+      buffer.writeln();
+      buffer.writeln();
+      _writeEntitySnippetExtension(buffer, info);
     }
 
     // #55 SyncableEntity (stable-id case): an additive iOS 27 conformance, in
@@ -2457,6 +2521,10 @@ class SwiftGenerator {
       experimental.isEnabled(ExperimentalFeature.propertyDescription) &&
       info.hasPropertyDescriptions;
 
+  bool _showsEntitySnippet(EntityInfo info) =>
+      experimental.isEnabled(ExperimentalFeature.entitySnippet) &&
+      info.snippet != null;
+
   /// Whether [info] has a WWDC26 form that differs from the stable one.
   bool _dualBranches(EntityInfo info) =>
       _usesExperimentalEntitySchema(info) ||
@@ -2489,16 +2557,17 @@ class SwiftGenerator {
     ]);
   }
 
-  /// A generable entity needs the 27.3 SDK for its macro, or for an enum it
-  /// stores.
+  /// A generable entity needs the 27.3 SDK for its macro, or for an enum it or
+  /// a nested one stores.
   Set<String>? _generableExclusions(GenerableInfo info, List<EnumInfo> enums) {
     final enumsByClass = {for (final e in enums) e.className: e};
     return _mergeExclusions([
       if (experimental.isEnabled(ExperimentalFeature.generable))
         _siriAiExclusions,
-      for (final p in info.properties)
-        if (p.enumCases != null)
-          _schemaExclusions(enumsByClass[p.baseType]?.schema),
+      for (final generable in info.withNested)
+        for (final p in generable.properties)
+          if (p.enumCases != null)
+            _schemaExclusions(enumsByClass[p.elementType]?.schema),
     ]);
   }
 
@@ -2734,10 +2803,7 @@ class SwiftGenerator {
   /// String properties) still compiles.
   ///
   /// Throws for types that have no synthesizable default — those cannot be
-  /// exposed via `@EntityProperty`. Note: non-String exposed properties (e.g.
-  /// `Date`) compile via this default but are not populated from the cached
-  /// dict (the query reads only String properties), so they always take the
-  /// default value at construction.
+  /// exposed via `@EntityProperty`.
   String _defaultForSwiftType(String swiftType, String fieldName) {
     if (swiftType.endsWith('?')) return 'nil';
     switch (swiftType) {
@@ -3080,21 +3146,14 @@ class SwiftGenerator {
 
     // Non-role fields (exposed @Property and @EntityExportField) are read from
     // the dict so semantic content and export values are populated. A type with
-    // no dict representation (e.g. Date) is skipped and keeps the initializer's
-    // default — omitting a defaulted argument is legal as long as the ones that
-    // remain stay in declaration order, which [_initOrderedProperties] fixes.
+    // no dict representation is skipped and keeps the initializer's default —
+    // omitting a defaulted argument is legal as long as the ones that remain
+    // stay in declaration order, which [_initOrderedProperties] fixes.
     final extraProps = info.properties
-        .where(
-          (p) =>
-              p.role == EntityPropertyRole.none &&
-              _dictReadCast(p.dartType) != null,
-        )
+        .where((p) => p.role == EntityPropertyRole.none && _dictRead(p) != null)
         .toList();
     for (final prop in extraProps) {
-      buffer.writeln(
-        '${indent}let ${prop.fieldName} = '
-        'dict["${prop.fieldName}"] as? ${_dictReadCast(prop.dartType)}',
-      );
+      buffer.writeln('${indent}let ${prop.fieldName} = ${_dictRead(prop)}');
     }
 
     // Build initializer. With a dual identifier the local id is paired with
@@ -3135,30 +3194,19 @@ class SwiftGenerator {
     );
   }
 
-  /// The Swift type a non-role entity field is read back as from an entity
-  /// dictionary, or `null` when the type has no dictionary representation (the
-  /// field then keeps its initializer default).
-  ///
-  /// Numbers cross the MethodChannel — and come out of JSON — as `NSNumber`,
-  /// which conditionally casts to whichever Swift numeric type is asked for, so
-  /// an `int` written from Dart still reads back into a `Double` latitude.
-  String? _dictReadCast(String dartType) {
-    switch (dartType) {
-      case 'String':
-      case 'String?':
-        return 'String';
-      case 'double':
-      case 'double?':
-        return 'Double';
-      case 'int':
-      case 'int?':
-        return 'Int';
-      case 'bool':
-      case 'bool?':
-        return 'Bool';
-      default:
-        return null;
-    }
+  /// The optional Swift value of [prop] in an entity dictionary, or null for a
+  /// type the dictionary cannot carry. Numbers arrive as `NSNumber`, which casts
+  /// to whichever numeric type is asked for; a `DateTime` arrives as text.
+  String? _dictRead(EntityPropertyInfo prop) {
+    final value = 'dict["${prop.fieldName}"]';
+    return switch (prop.dartType.replaceAll('?', '')) {
+      'String' => '$value as? String',
+      'double' => '$value as? Double',
+      'int' => '$value as? Int',
+      'bool' => '$value as? Bool',
+      'DateTime' => 'DartDate.parse($value)',
+      _ => null,
+    };
   }
 
   /// Writes EnumerableEntityQuery extension.
@@ -3261,7 +3309,8 @@ class SwiftGenerator {
     }
     // `.result(view:)` lives in the _AppIntents_SwiftUI overlay, which is only
     // pulled in by importing SwiftUI alongside AppIntents.
-    if (intents.any((i) => i.snippet != null)) {
+    if (intents.any((i) => i.snippet != null) ||
+        entities.any(_showsEntitySnippet)) {
       buffer.writeln('import SwiftUI');
     }
     for (final module in _includedPackageModules(includedPackages)) {
@@ -3270,9 +3319,10 @@ class SwiftGenerator {
     if (intents.any((i) => _hasFileParams(i))) {
       buffer.writeln('import UniformTypeIdentifiers');
     }
-    // Shortcuts need it for the parameter-updater registration (#149).
+    // Shortcuts need it for the parameter-updater registration (#149), entities
+    // for the onscreen registration (#56).
     if (intents.any((i) => _needsCacheImport(i)) ||
-        entities.any((e) => e.effectiveCacheKey != null) ||
+        entities.isNotEmpty ||
         shortcuts.isNotEmpty) {
       buffer.writeln('import app_intents');
     }
@@ -3319,7 +3369,7 @@ class SwiftGenerator {
       // The snippet view comes first: `perform()` constructs it, so keeping
       // them adjacent makes the generated file readable top to bottom.
       if (intent.snippet != null) {
-        _writeSnippetView(buffer, intent);
+        _writeSnippetView(buffer, _snippetViewName(intent), intent.snippet!);
         buffer.writeln();
         buffer.writeln();
       }
@@ -3346,6 +3396,11 @@ class SwiftGenerator {
     // Generate entities (without individual imports)
     for (final entity in entities) {
       _generateEntityBody(buffer, entity);
+      buffer.writeln();
+    }
+
+    if (entities.isNotEmpty) {
+      buffer.writeln(_generateOnscreenEntityRegistration(entities));
       buffer.writeln();
     }
 
@@ -3757,9 +3812,7 @@ class SwiftGenerator {
       buffer.writeln(
         '$_indent@Property(title: "${_swiftLiteral(p.title)}"$description)',
       );
-      buffer.writeln(
-        '${_indent}var ${p.fieldName}: ${dartTypeToSwiftType(p.dartType)}',
-      );
+      buffer.writeln('${_indent}var ${p.fieldName}: ${_generableSwiftType(p)}');
     }
     buffer.writeln();
     buffer.writeln(
@@ -3821,9 +3874,24 @@ class SwiftGenerator {
     buffer.writeln('$_indent}');
   }
 
+  String _generableSwiftType(GenerablePropertyInfo property) {
+    final element = dartTypeToSwiftType(property.elementType);
+    final type = property.isList ? '[$element]' : element;
+    return property.isNullable ? '$type?' : type;
+  }
+
   String _generableWireValue(GenerablePropertyInfo property, String ref) {
+    if (property.isList) {
+      final element = _generableWireElement(property, r'$0');
+      return element == r'$0' ? ref : '$ref.map { $element }';
+    }
+    return _generableWireElement(property, ref);
+  }
+
+  String _generableWireElement(GenerablePropertyInfo property, String ref) {
     if (property.enumCases != null) return '$ref.rawValue';
-    if (property.baseType == 'DateTime') {
+    if (property.generable != null) return '$ref._dartValues';
+    if (property.elementType == 'DateTime') {
       return 'ISO8601DateFormatter().string(from: $ref)';
     }
     return ref;
@@ -4217,6 +4285,65 @@ enum $_availabilityShortcutsBuilder {
     buffer.writeln('$_indent}');
     buffer.write('}');
     return buffer.toString();
+  }
+
+  /// Generates `registerOnscreenEntities()` (#56).
+  ///
+  /// Dart names an onscreen entity by strings, and the plugin cannot name the
+  /// concrete `AppEntity` type that `EntityIdentifier` needs, so the plugin
+  /// holds a closure.
+  String _generateOnscreenEntityRegistration(List<EntityInfo> entities) {
+    final i3 = _indent * 3;
+    final buffer = StringBuffer();
+    buffer.writeln(
+      '/// Lets Siri resolve "this" to the entity Dart passes to `setOnscreenEntity`.',
+    );
+    buffer.writeln('/// Call it once at startup, from AppDelegate.');
+    buffer.writeln('@available(iOS 17.0, *)');
+    buffer.writeln('func registerOnscreenEntities() {');
+    buffer.writeln(
+      '${_indent}AppIntentsPlugin.onscreenEntityResolver = { entityIdentifier, id in',
+    );
+    buffer.writeln('$_indent${_indent}switch entityIdentifier {');
+    for (final entity in entities) {
+      // Dart sends one id, and a dual identifier needs its stable half too.
+      final dualId = _usesDualIdentifier(entity);
+      final stable = _stableEntityAvailability(entity);
+      buffer.writeln('$_indent${_indent}case "${entity.identifier}":');
+      if (_dualBranches(entity)) {
+        buffer.writeln('$i3#if ${_entityCondition(entity)}');
+        dualId
+            ? buffer.writeln('${i3}return nil')
+            : _writeOnscreenEntity(buffer, entity, _entityAvailability(entity));
+        buffer.writeln('$i3#else');
+        _writeOnscreenEntity(buffer, entity, stable);
+        buffer.writeln('$i3#endif');
+      } else {
+        _writeOnscreenEntity(buffer, entity, stable);
+      }
+    }
+    buffer.writeln('$_indent${_indent}default:');
+    buffer.writeln('${i3}return nil');
+    buffer.writeln('$_indent$_indent}');
+    buffer.writeln('$_indent}');
+    buffer.write('}');
+    return buffer.toString();
+  }
+
+  void _writeOnscreenEntity(
+    StringBuffer buffer,
+    EntityInfo info,
+    String availability,
+  ) {
+    final indent = _indent * 3;
+    if (availability != 'iOS 17.0') {
+      buffer.writeln(
+        '${indent}guard #available($availability, *) else { return nil }',
+      );
+    }
+    buffer.writeln(
+      '${indent}return EntityIdentifier(for: ${info.className}.self, identifier: id)',
+    );
   }
 
   /// Generates a Swift AppEnum from an [EnumInfo].
