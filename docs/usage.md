@@ -963,6 +963,38 @@ For a `{result.…}` intent the generated Dart returns the handler's value
 `toJson()`, or `null`) instead of discarding it. Handlers for every other
 intent are unaffected.
 
+#### Cards for entities
+
+Siri also shows entities by themselves, for example to confirm which task you
+mean. By default it uses the title, subtitle and image. With the 27.3 SDK
+`@EntitySpec(snippet:)` replaces them with a card, from the same template:
+
+```dart
+@EntitySpec(
+  identifier: 'com.example.app.TaskEntity',
+  title: 'Task',
+  pluralTitle: 'Tasks',
+  snippet: SnippetTemplate(
+    title: '{title}',
+    systemImageName: 'checklist',
+    rows: [SnippetRow(label: 'Due', value: '{dueDate}')],
+  ),
+)
+```
+
+Placeholders name the entity's own fields: `@EntityTitle`, `@EntitySubtitle` and
+`@EntityProperty` fields of type `String`, `int`, `double` or `DateTime`.
+`{result.key}` does not apply, because no intent has run.
+
+- Generate with `--experimental=entity-snippet` (see
+  [Enabling experimental generation](#enabling-experimental-generation)). The
+  entity keeps working below iOS 27.3, with its title, subtitle and image.
+- The system draws the card ahead of time and can show it while the app is not
+  running, outside the app. Put in it only what may be seen there.
+- Where Siri has room for a compact card only, it shows the title, subtitle and
+  image instead.
+- Tapping the card opens the app.
+
 Row labels are literal, so they localize through the String Catalog; values are
 interpolated per run. Anything richer than this layout belongs in the app
 itself — open it with `openAppWhenRun` instead.
@@ -1539,7 +1571,7 @@ can also toggle it from build settings. Existing stable output is unchanged.
 # Master switch + select features (comma-separated). Master OFF → nothing emitted.
 dart run app_intents_codegen:generate_swift \
   --experimental-wwdc26 \
-  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable
+  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable,entity-snippet
 ```
 
 To actually compile the emitted WWDC26 form, add `APP_INTENTS_WWDC26` to your
@@ -1559,11 +1591,12 @@ enables experimental codegen but hasn't set the flag still builds.
 | `tool` | `ToolIntent` conformance for `@IntentSpec(tool: true)` — the intent becomes a tool Siri can call (27.3 SDK, #200) |
 | `property-description` | `@Property(title:description:)` for `@EntityProperty(description:)` — moves that entity to iOS 27.3 (27.3 SDK, #200) |
 | `generable` | `@AppEntity(.generable)` for `@GenerableEntitySpec` — a value Siri fills in from the request (27.3 SDK, #200) |
+| `entity-snippet` | `SnippetRepresentableEntity` for `@EntitySpec(snippet:)` — the card Siri shows for one entity (27.3 SDK, #202) |
 
 #### Features that need the 27.3 SDK
 
-The `video` schema domain, `ToolIntent`, property descriptions and generable
-entities are new in the iOS 27.3 SDK. Their generated form is wrapped in `#if APP_INTENTS_WWDC26 && canImport(AppIntents,
+The `video` schema domain, `ToolIntent`, property descriptions, generable
+entities and entity cards are new in the iOS 27.3 SDK. Their generated form is wrapped in `#if APP_INTENTS_WWDC26 && canImport(AppIntents,
 _version: 301.2)`: the second half is true from the 27.3 SDK on (27.2 ships
 AppIntents 301.1, and both use the same Swift compiler, so `compiler(>=)` can't
 tell them apart). On an older SDK the stable form compiles, with no extra flag
@@ -1581,6 +1614,8 @@ to set.
 - `@GenerableEntitySpec` becomes `@AppEntity(.generable)` on iOS, macOS and
   visionOS 27.3, and a plain `TransientAppEntity` elsewhere. See
   [Values Siri fills in](#values-siri-fills-in).
+- `@EntitySpec(snippet:)` adds a conformance on 27.3 and leaves the entity as it
+  is. See [Cards for entities](#cards-for-entities).
 - An intent that takes a `video` entity, one with property descriptions (or a
   union with one) or a generable one moves to the 27.3 branch with it, so it never names a type
   newer than itself. Its App Shortcut goes behind `if #available(iOS 27.3, *)`.

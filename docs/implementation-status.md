@@ -6,6 +6,9 @@ Past entries are a record: the current rules live in `CLAUDE.md` (agent guide),
 "Completed", newest first.
 
 ## Completed
+- **Cards for entities (#202, ADR 0007 addendum, 2026-12-30)**
+  - `@EntitySpec(snippet:)` → `extension <Entity>: SnippetRepresentableEntity` with a `CardSnippet`, behind `entity-snippet`. It reuses the intent card's template and view writer; placeholders name the entity's fields.
+  - `DeleteIntent.Target` and `EntityCollectionSearchCriteria` need no change, because codegen emits neither `DeleteIntent` nor a search-criteria parameter.
 - **Siri AI, part 3: generable entities (#200, 2026-12-28)**
   - `@GenerableEntitySpec` on a plain class → `@AppEntity(.generable)` on a `TransientAppEntity` behind `generable`, with the plain `TransientAppEntity` (iOS 16+) as the `#else`. It reaches the generators through the intent parameter that takes it (`IntentParamInfo.generableInfo`, like a union), so a class no intent uses is not emitted in Swift or Kotlin.
   - `video` is missing on macOS and watchOS, `.generable` on watchOS and tvOS, so one intent can need both. The 27.3 gate is now a set of excluded platforms merged over everything the declaration names (`_mergeExclusions`).

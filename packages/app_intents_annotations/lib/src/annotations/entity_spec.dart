@@ -1,5 +1,6 @@
 import 'entity_export.dart';
 import 'entity_ownership.dart';
+import 'snippet_template.dart';
 
 /// Annotation to specify an entity with its metadata.
 class EntitySpec {
@@ -195,6 +196,28 @@ class EntitySpec {
   /// Must be positive. `null` (the default) returns every entity.
   final int? suggestedLimit;
 
+  /// **Experimental (27.3 SDK).** The card Siri shows for one entity, in place
+  /// of its title, subtitle and image.
+  ///
+  /// Placeholders name the fields the card shows: `@EntityTitle`,
+  /// `@EntitySubtitle` and `@EntityProperty` fields of type `String`, `int`,
+  /// `double` or `DateTime`. `{result.key}` does not apply here, because no
+  /// intent has run.
+  ///
+  /// ```dart
+  /// snippet: SnippetTemplate(
+  ///   title: '{title}',
+  ///   systemImageName: 'checklist',
+  ///   rows: [SnippetRow(label: 'Due', value: '{dueDate}')],
+  /// ),
+  /// ```
+  ///
+  /// The system draws the card ahead of time and can show it while the app is
+  /// not running, so it holds only what the entity already has. Generated as
+  /// `SnippetRepresentableEntity` behind the `entity-snippet` experimental
+  /// feature; without it, Siri shows the usual title, subtitle and image.
+  final SnippetTemplate? snippet;
+
   const EntitySpec({
     required this.identifier,
     required this.title,
@@ -213,5 +236,6 @@ class EntitySpec {
     this.syncable = false,
     this.relevantEntities = false,
     this.suggestedLimit,
+    this.snippet,
   });
 }
