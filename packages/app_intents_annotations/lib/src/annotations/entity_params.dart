@@ -61,7 +61,8 @@ class EntityDefaultQuery {
 ///   `@Property` wrapper has no `init(wrappedValue:)`.
 /// - The field is a `String`, `int`, `double`, `bool` or `DateTime`. In the map
 ///   your query handler or cache returns, write a `DateTime` with
-///   `toIso8601String()`.
+///   `toUtc().toIso8601String()`: without `toUtc()` a local time names no zone,
+///   and a cached one changes when the device moves to another.
 /// - [description]: what the property holds, for Siri AI (27.3 SDK).
 class EntityProperty {
   /// An optional human-readable title for the property.
