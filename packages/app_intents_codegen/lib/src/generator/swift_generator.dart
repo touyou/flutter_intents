@@ -2494,16 +2494,17 @@ class SwiftGenerator {
     ]);
   }
 
-  /// A generable entity needs the 27.3 SDK for its macro, or for an enum it
-  /// stores.
+  /// A generable entity needs the 27.3 SDK for its macro, or for an enum it or
+  /// a nested one stores.
   Set<String>? _generableExclusions(GenerableInfo info, List<EnumInfo> enums) {
     final enumsByClass = {for (final e in enums) e.className: e};
     return _mergeExclusions([
       if (experimental.isEnabled(ExperimentalFeature.generable))
         _siriAiExclusions,
-      for (final p in info.properties)
-        if (p.enumCases != null)
-          _schemaExclusions(enumsByClass[p.baseType]?.schema),
+      for (final generable in info.withNested)
+        for (final p in generable.properties)
+          if (p.enumCases != null)
+            _schemaExclusions(enumsByClass[p.elementType]?.schema),
     ]);
   }
 
@@ -3747,9 +3748,7 @@ class SwiftGenerator {
       buffer.writeln(
         '$_indent@Property(title: "${_swiftLiteral(p.title)}"$description)',
       );
-      buffer.writeln(
-        '${_indent}var ${p.fieldName}: ${dartTypeToSwiftType(p.dartType)}',
-      );
+      buffer.writeln('${_indent}var ${p.fieldName}: ${_generableSwiftType(p)}');
     }
     buffer.writeln();
     buffer.writeln(
@@ -3790,7 +3789,7 @@ class SwiftGenerator {
     buffer.writeln(
       nullable.isEmpty
           ? '${indent2}return ['
-          : '${indent2}var values: [String: any Sendable] = '
+          : '${indent2}var dartValues: [String: any Sendable] = '
                 '[${required.isEmpty ? ':]' : ''}',
     );
     for (final p in required) {
@@ -3802,18 +3801,33 @@ class SwiftGenerator {
     for (final p in nullable) {
       buffer.writeln('${indent2}if let ${p.fieldName} {');
       buffer.writeln(
-        '${indent3}values["${p.fieldName}"] = '
+        '${indent3}dartValues["${p.fieldName}"] = '
         '${_generableWireValue(p, p.fieldName)}',
       );
       buffer.writeln('$indent2}');
     }
-    if (nullable.isNotEmpty) buffer.writeln('${indent2}return values');
+    if (nullable.isNotEmpty) buffer.writeln('${indent2}return dartValues');
     buffer.writeln('$_indent}');
   }
 
+  String _generableSwiftType(GenerablePropertyInfo property) {
+    final element = dartTypeToSwiftType(property.elementType);
+    final type = property.isList ? '[$element]' : element;
+    return property.isNullable ? '$type?' : type;
+  }
+
   String _generableWireValue(GenerablePropertyInfo property, String ref) {
+    if (property.isList) {
+      final element = _generableWireElement(property, r'$0');
+      return element == r'$0' ? ref : '$ref.map { $element }';
+    }
+    return _generableWireElement(property, ref);
+  }
+
+  String _generableWireElement(GenerablePropertyInfo property, String ref) {
     if (property.enumCases != null) return '$ref.rawValue';
-    if (property.baseType == 'DateTime') {
+    if (property.generable != null) return '$ref._dartValues';
+    if (property.elementType == 'DateTime') {
       return 'ISO8601DateFormatter().string(from: $ref)';
     }
     return ref;

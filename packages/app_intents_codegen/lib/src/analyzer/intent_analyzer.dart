@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use, unnecessary_non_null_assertion
 import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/type.dart';
 import 'package:source_gen/source_gen.dart';
 
 import '../models/generable_info.dart';
@@ -594,10 +595,20 @@ class IntentAnalyzer {
   }
 
   GenerableInfo? _resolveGenerable(FieldElement field) {
+    const analyzer = GenerableAnalyzer();
+    if (field.type case InterfaceType(
+      isDartCoreList: true,
+      typeArguments: [InterfaceType(element: final ClassElement item)],
+    ) when analyzer.hasGenerableSpecAnnotation(item)) {
+      throw InvalidGenerationSourceError(
+        '@IntentParam "${field.name}" is a list of `${item.name}`. A list of '
+        'generable entities can only be a property of another one: wrap it in '
+        'a @GenerableEntitySpec class.',
+        element: field,
+      );
+    }
     final typeElement = field.type.element;
-    return typeElement is ClassElement
-        ? const GenerableAnalyzer().analyze(typeElement)
-        : null;
+    return typeElement is ClassElement ? analyzer.analyze(typeElement) : null;
   }
 
   /// Resolves the union (#53) when [field]'s type is a `@UnionValueSpec`

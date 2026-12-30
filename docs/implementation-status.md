@@ -15,10 +15,13 @@ Past entries are a record: the current rules live in `CLAUDE.md` (agent guide),
   - The rules were measured by building 40 small app targets with Xcode 27.3 (macOS CI runner): Apple's pages mark some members optional, but the metadata export asks for those too.
   - Many schemas need something codegen does not emit: lists, `AttributedString`, `IntentPerson`, entity-typed properties or `ReturnsValue`. Support for those is a separate issue per schema someone wants.
   - `tool/emit_experimental_swift.dart --exportable` writes the fixture without the `video` schemas, which it cannot satisfy, so an app target gets through the metadata export with it.
+- **Siri AI, part 4: lists and nested generable entities (#200, 2026-12-30)**
+  - A `@GenerableEntitySpec` property can be another generable class or a `List` of any supported type (`GenerablePropertyInfo.isList` / `elementType` / `generable`). Every generator takes nested classes from `generablesOf`. A class that contains itself is a generation error.
+  - Android: AppFunctions takes a `List` only of objects, so `List<int>` / `List<double>` / `List<bool>` become `IntArray` / `DoubleArray` / `BooleanArray`. Checked with appfunctions 1.0.0 by reading the XML that KSP writes: nested classes, lists and arrays are all registered with their descriptions, from a class-level `@param` tag as well as from KDoc on the property. The generator writes the latter, the form Android's guide asks for.
 - **Siri AI, part 3: generable entities (#200, 2026-12-28)**
   - `@GenerableEntitySpec` on a plain class → `@AppEntity(.generable)` on a `TransientAppEntity` behind `generable`, with the plain `TransientAppEntity` (iOS 16+) as the `#else`. It reaches the generators through the intent parameter that takes it (`IntentParamInfo.generableInfo`, like a union), so a class no intent uses is not emitted in Swift or Kotlin.
   - `video` is missing on macOS and watchOS, `.generable` on watchOS and tvOS, so one intent can need both. The 27.3 gate is now a set of excluded platforms merged over everything the declaration names (`_mergeExclusions`).
-  - Not supported yet: lists, nested generable classes and `@EntitySpec` properties. Apple allows the first two.
+  - Not supported: `@EntitySpec` properties.
 - **Siri AI, part 2: entity property descriptions (#200, ADR 0012, 2026-12-28)**
   - `@EntityProperty(description:)` → `@Property(title:description:)` behind `property-description`. The 27.3 gate used to be decided from the schema string alone; it is now decided per entity (`_entityExclusions`), and intents, unions and App Shortcuts ask the entities they name.
   - Not supported on purpose: `visibility: .internal` (an unannotated field is already invisible to the system). Left for later: `authenticationPolicy:` on properties and entities, because a branch that cannot express it must not expose the field.

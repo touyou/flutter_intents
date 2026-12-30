@@ -125,21 +125,7 @@ class ManifestGenerator {
       };
     }
     if (param.generableInfo case final generable?) {
-      return {
-        ...annotations,
-        'type': 'object',
-        'properties': {
-          for (final p in generable.properties)
-            p.fieldName: p.isNullable
-                ? _orNull(_generablePropertySchema(p))
-                : _generablePropertySchema(p),
-        },
-        'required': [
-          for (final p in generable.properties)
-            if (!p.isNullable) p.fieldName,
-        ],
-        'additionalProperties': false,
-      };
+      return {...annotations, ..._generableSchema(generable)};
     }
     if (param.entityCollectionType case final type?) {
       return {
@@ -214,21 +200,42 @@ class ManifestGenerator {
     };
   }
 
+  Map<String, Object?> _generableSchema(GenerableInfo generable) => {
+    'type': 'object',
+    'properties': {
+      for (final p in generable.properties)
+        p.fieldName: p.isNullable
+            ? _orNull(_generablePropertySchema(p))
+            : _generablePropertySchema(p),
+    },
+    'required': [
+      for (final p in generable.properties)
+        if (!p.isNullable) p.fieldName,
+    ],
+    'additionalProperties': false,
+  };
+
   Map<String, Object?> _generablePropertySchema(GenerablePropertyInfo p) => {
     'title': p.title,
     'description': p.description,
-    if (p.enumCases case final cases?) ...{
-      'type': 'string',
-      'enum': cases,
+    if (p.isList) ...{
+      'type': 'array',
+      'items': _generableElementSchema(p),
     } else
-      ...switch (p.baseType) {
-        'int' => {'type': 'integer'},
-        'double' => {'type': 'number'},
-        'bool' => {'type': 'boolean'},
-        'DateTime' => {'type': 'string', 'format': 'date-time'},
-        _ => {'type': 'string'},
-      },
+      ..._generableElementSchema(p),
   };
+
+  Map<String, Object?> _generableElementSchema(GenerablePropertyInfo p) {
+    if (p.enumCases case final cases?) return {'type': 'string', 'enum': cases};
+    if (p.generable case final generable?) return _generableSchema(generable);
+    return switch (p.elementType) {
+      'int' => {'type': 'integer'},
+      'double' => {'type': 'number'},
+      'bool' => {'type': 'boolean'},
+      'DateTime' => {'type': 'string', 'format': 'date-time'},
+      _ => {'type': 'string'},
+    };
+  }
 
   /// [schema] or null, with the annotations kept on the outer schema where a
   /// reader looks for them.

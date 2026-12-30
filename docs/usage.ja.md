@@ -1641,13 +1641,15 @@ class SearchFlightsIntent extends IntentSpecBase {
 ハンドラーには `FlightSearch` が届きます。生成される `flightSearchFromMap` が、名前なし
 コンストラクターにプロパティごとの名前付き引数を渡して組み立てます。クラスと Intent を
 別のファイルに置くときは、クラスのファイルにも `part` を書き、Intent のファイルから
-import してください。
+import してください。入れ子のクラスを別のファイルに置くときも同じで、それを持つクラスの
+ファイルから import します。
 
 - 依頼の中にしかない値に使います。アプリがすでに持っているものは `@EntitySpec` の
   エンティティで受け取ると、Siri が値を作らずに探してくれます。
 - `@EntityProperty` にはすべて `description` が要ります。型は `String` / `int` / `double` /
-  `bool` / `DateTime` / `@EnumSpec` の enum で、null 許容にもできます。リスト、generable の
-  入れ子、`@EntitySpec` のエンティティにはまだ対応していません。
+  `bool` / `DateTime` / `@EnumSpec` の enum、別の `@GenerableEntitySpec` のクラス、または
+  そのどれかの `List` で、null 許容にもできます。自分自身を含むクラスは作れません。
+  `@EntitySpec` のエンティティは使えないので、それだけの `@IntentParam` として受け取ります。
 - Siri が値を間違えることもあります。ほかの入力と同じように、ハンドラーで確かめてください。
 - Intent は FlutterBridge（バックグラウンド）モードにします。
 - `--experimental=generable` を付け、`APP_INTENTS_WWDC26` を設定して 27.3 SDK でビルド
