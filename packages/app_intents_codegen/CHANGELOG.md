@@ -1,6 +1,8 @@
 ## Unreleased
 
 - iOS: an intent that takes an entity with an `indexingKey` is available from iOS 18.4, like the entity, and its App Shortcut goes behind `if #available`. Both stayed at iOS 17.0, so the output did not compile in an app that supports iOS 18.3 or earlier. The same goes for iOS 27.0 with `app-schema`, for an intent that takes an entity or enum with a `schema`, and for the App Shortcut of any iOS 26.4+ intent (#256).
+- iOS (experimental): the WWDC26 form of a foreground or `urlScheme` intent brings the app to the front, as the stable form does. It left out `supportedModes` and `openAppWhenRun`.
+- iOS (experimental): `longRunning`, `cancellable` and `executionTargets` change the output only with the `long-running` feature. An intent with a `schema` used them with `app-schema` alone.
 - iOS: a `DateTime` `@EntityProperty` is read from the entity's map. It used to be the time of the query, or `nil` when nullable, whatever the app sent. Write it with `toIso8601String()`, as `toJson` methods usually do. Donated intents (`donatable: true`) lost their `DateTime` parameters for the same reason and keep them now. Regenerate your Swift; it needs the `AppIntentsBridge` from the same release.
 - iOS: `registerOnscreenEntities()` is generated whenever there are entities, for `AppIntents().setOnscreenEntity` and `OnscreenEntityRegion` (#56). It needs the `app_intents` from the same release, and every file with entities now imports `app_intents`, so it compiles only in targets that link Flutter.
 - `generate_swift` warns when a `schema:` declaration lacks something its App Schema asks for, naming the property or parameter. Such a build used to fail only at its last step, the App Intents metadata export (#246).

@@ -8,6 +8,7 @@ Past entries are a record: the current rules live in `CLAUDE.md` (agent guide),
 ## Completed
 - **Intents as new as the types they take (#256, 2026-12-30)**
   - `SwiftGenerator._intentForms` gives an intent the availability of its parameter types, in the WWDC26 branch and in the stable one, and App Shortcuts follow it. Before, only a 27.3-only type counted, so an entity with an `indexingKey` (iOS 18.4) or, with `app-schema`, a schema (iOS 27.0) broke the build of an app that supports an older iOS.
+  - The WWDC26 form of an intent left out `supportedModes` / `openAppWhenRun`, so a foreground intent stayed in the background there. More intents have that form now, so both bodies write them.
   - `indexingKey` stays instead of filling `attributeSet`, which would work from iOS 18.0: Apple's Spotlight guide uses the key for `@Property` values and `attributeSet` for the rest.
 - **Onscreen awareness (#56, ADR 0004, 2026-12-30)**
   - `registerOnscreenEntities()` is generated whenever there are entities and gives the plugin a resolver from Dart's strings to `EntityIdentifier`. It replaces the hand-written `AppIntentsPlugin.onscreenEntityBinder`. `setOnscreenEntity` now sets `NSUserActivity.appEntityIdentifier` and puts the activity on the Flutter view controller.
