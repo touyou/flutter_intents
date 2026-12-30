@@ -79,6 +79,9 @@ class EntityProperty {
   final String? description;
 
   /// A `CSSearchableItemAttributeSet` key path name for semantic indexing.
+  ///
+  /// It is iOS 18.4+, so the entity, and every intent and App Shortcut that
+  /// takes it, is available from iOS 18.4 only.
   final String? indexingKey;
 
   /// **Experimental (27.3 SDK).** What a person has to do before the system may
