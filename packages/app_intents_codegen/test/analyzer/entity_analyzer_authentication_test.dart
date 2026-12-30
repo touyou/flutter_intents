@@ -67,6 +67,25 @@ void main() {
     expect(info.hasAuthenticationPolicies, isFalse);
   });
 
+  test('keeps protected properties off the card', () async {
+    const fields =
+        '''
+      @EntityTitle() late final String name;
+      $_policy late final double balance;
+      @EntityProperty() late final double limit;
+    ''';
+
+    final own = await _analyze(fields: fields);
+    expect(own.snippetProperties.map((p) => p.fieldName), ['name', 'limit']);
+
+    final all = await _analyze(
+      entity:
+          'authenticationPolicy: IntentAuthentication.requiresAuthentication,',
+      fields: fields,
+    );
+    expect(all.snippetProperties.map((p) => p.fieldName), ['name']);
+  });
+
   test('lets an entity policy stand beside an indexed title', () async {
     final info = await _analyze(
       entity:

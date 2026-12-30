@@ -1,5 +1,5 @@
-/// A declarative description of the card Siri shows alongside an intent's
-/// result.
+/// A declarative description of a card Siri shows: alongside an intent's result
+/// (`@IntentSpec(snippet:)`), or for one entity (`@EntitySpec(snippet:)`).
 ///
 /// App Intents renders these cards with SwiftUI, which a Flutter app has no
 /// way to supply — a Flutter widget tree cannot be handed to Siri. So instead
@@ -8,7 +8,8 @@
 /// deliberately not a general-purpose UI language: anything beyond this shape
 /// belongs in the app itself, reached with `openAppWhenRun`.
 ///
-/// Text fields accept two kinds of placeholder:
+/// On an entity, placeholders name its fields; see `EntitySpec.snippet`. On an
+/// intent, text fields accept two kinds of placeholder:
 ///
 /// - `{paramName}` — an intent parameter, the same syntax as
 ///   `resultDialogTemplate`. Works in every execution mode.

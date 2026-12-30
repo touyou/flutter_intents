@@ -186,21 +186,25 @@ class DartGenerator {
   }
 
   String _generableValue(GenerablePropertyInfo prop) {
-    if (prop.enumCases != null) {
-      final value =
-          "${prop.baseType}.values.byName(map['${prop.fieldName}'] as String)";
-      return prop.isNullable
-          ? "map['${prop.fieldName}'] != null ? $value : null"
-          : value;
+    final raw = "map['${prop.fieldName}']";
+    final value = prop.isList
+        ? '[for (final e in $raw as List) ${_generableElement(prop, 'e')}]'
+        : _generableElement(prop, raw);
+    return prop.isNullable ? '$raw != null ? $value : null' : value;
+  }
+
+  String _generableElement(GenerablePropertyInfo prop, String ref) {
+    final type = prop.elementType;
+    if (prop.enumCases != null) return '$type.values.byName($ref as String)';
+    if (prop.generable case final generable?) {
+      return '${generableFactoryName(generable)}'
+          '(Map<String, dynamic>.from($ref as Map))';
     }
-    return _buildFromMapExtraction(
-      IntentParamInfo(
-        fieldName: prop.fieldName,
-        dartType: prop.dartType,
-        title: prop.title,
-        isOptional: prop.isNullable,
-      ),
-    );
+    return switch (type) {
+      'DateTime' => 'DateTime.parse($ref as String)',
+      'double' => '($ref as num).toDouble()',
+      _ => '$ref as $type',
+    };
   }
 
   /// Builds a type-safe Params class for the given intent.

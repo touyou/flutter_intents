@@ -3,9 +3,11 @@ import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:source_gen/source_gen.dart';
 
+import '../generator/placeholders.dart';
 import '../models/entity_info.dart';
 import '../models/intent_info.dart';
 import 'authentication_parser.dart';
+import 'snippet_parser.dart';
 
 /// Type checker for EntitySpec annotation.
 const _entitySpecChecker = TypeChecker.fromUrl(
@@ -154,7 +156,7 @@ class EntityAnalyzer {
       );
     }
 
-    return EntityInfo(
+    final info = EntityInfo(
       className: element.name!,
       identifier: identifier,
       title: title,
@@ -176,7 +178,28 @@ class EntityAnalyzer {
       relevantEntities: relevantEntities,
       suggestedLimit: suggestedLimit,
       authenticationPolicy: authenticationPolicy,
+      snippet: parseSnippet(annotation.getField('snippet'), element),
     );
+    _validateSnippet(element, info);
+    return info;
+  }
+
+  /// Rejects a snippet placeholder that the entity has no text for.
+  void _validateSnippet(ClassElement element, EntityInfo info) {
+    final names = info.snippetProperties.map((p) => p.fieldName).toSet();
+    for (final template in info.snippet?.templates ?? const <String>[]) {
+      for (final name in placeholderNames(template)) {
+        if (names.contains(name)) continue;
+        throw InvalidGenerationSourceError(
+          '@EntitySpec(snippet:) on `${element.name}` uses "{$name}", which is '
+          'not a field the card can show. Usable: '
+          '${names.isEmpty ? '(none)' : names.join(', ')}. A field needs '
+          '@EntityTitle, @EntitySubtitle or @EntityProperty without an '
+          'authenticationPolicy, and the type String, int, double or DateTime.',
+          element: element,
+        );
+      }
+    }
   }
 
   /// Rejects `@EntityStableId` declarations that cannot mean anything (#132).

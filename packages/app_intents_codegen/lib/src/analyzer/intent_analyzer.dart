@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use, unnecessary_non_null_assertion
 import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/type.dart';
 import 'package:source_gen/source_gen.dart';
 
 import '../models/generable_info.dart';
@@ -10,6 +11,7 @@ import '../generator/placeholders.dart';
 import '../models/union_info.dart';
 import 'authentication_parser.dart';
 import 'generable_analyzer.dart';
+import 'snippet_parser.dart';
 import 'union_analyzer.dart';
 
 /// Type checker for IntentSpec annotation.
@@ -26,6 +28,20 @@ const _intentParamChecker = TypeChecker.fromUrl(
 class IntentAnalyzer {
   /// Creates a new [IntentAnalyzer].
   const IntentAnalyzer();
+
+  /// The App Schema domains that support Shortcuts but not Siri, which Apple's
+  /// documentation lists under "Shortcuts-specific domains".
+  static const _shortcutsOnlySchemaDomains = {
+    'books',
+    'browser',
+    'files',
+    'journal',
+    'presentation',
+    'reader',
+    'spreadsheet',
+    'whiteboard',
+    'wordProcessor',
+  };
 
   /// Checks if the given [element] has an @IntentSpec annotation.
   bool hasIntentSpecAnnotation(ClassElement element) {
@@ -63,7 +79,7 @@ class IntentAnalyzer {
     final resultDialogSystemImageName = annotation
         .getField('resultDialogSystemImageName')
         ?.toStringValue();
-    final snippet = _parseSnippet(annotation.getField('snippet'), element);
+    final snippet = parseSnippet(annotation.getField('snippet'), element);
     if (resultDialogTemplate == null) {
       // Both refine a dialog that wouldn't exist; silently dropping them would
       // look like Siri simply chose not to show the supporting text.
@@ -147,12 +163,15 @@ class IntentAnalyzer {
         element: element,
       );
     }
-    if (tool && schema != null) {
+    if (tool &&
+        schema != null &&
+        !_shortcutsOnlySchemaDomains.contains(schema.split('.').first)) {
       throw InvalidGenerationSourceError(
-        '@IntentSpec(tool: true) cannot be combined with "schema". ToolIntent '
-        'on a primary-domain schema intent is a build error that drops the '
-        "target's whole App Intents metadata, and Siri already handles schema "
-        'intents.',
+        '@IntentSpec(tool: true) cannot be combined with schema: "$schema". '
+        'Siri already calls intents with this schema, and ToolIntent on one is '
+        "a build error that drops the target's whole App Intents metadata. "
+        'Only schemas that Siri does not call can be tools: '
+        '${_shortcutsOnlySchemaDomains.join(', ')}.',
         element: element,
       );
     }
@@ -313,35 +332,6 @@ class IntentAnalyzer {
     return result;
   }
 
-  /// Parses `@IntentSpec(snippet:)` into a [SnippetInfo].
-  SnippetInfo? _parseSnippet(DartObject? field, Element element) {
-    if (field == null || field.isNull) return null;
-
-    final title = field.getField('title')?.toStringValue();
-    if (title == null || title.isEmpty) {
-      throw InvalidGenerationSourceError(
-        'SnippetTemplate requires a non-empty "title" — a card with no '
-        'headline has nothing to show.',
-        element: element,
-      );
-    }
-
-    final rows = <SnippetRowInfo>[];
-    for (final row in field.getField('rows')?.toListValue() ?? const []) {
-      final label = row.getField('label')?.toStringValue();
-      final value = row.getField('value')?.toStringValue();
-      if (label == null || value == null) continue;
-      rows.add(SnippetRowInfo(label: label, value: value));
-    }
-
-    return SnippetInfo(
-      title: title,
-      subtitle: field.getField('subtitle')?.toStringValue(),
-      systemImageName: field.getField('systemImageName')?.toStringValue(),
-      rows: rows,
-    );
-  }
-
   /// Rejects `{result.…}` placeholders on intents that can never have a result.
   ///
   /// The placeholder needs the Dart handler's return value, which only comes
@@ -386,20 +376,6 @@ class IntentAnalyzer {
     required SnippetInfo snippet,
     required List<IntentParamInfo> parameters,
   }) {
-    // Row labels are emitted as literal `LabeledContent` keys, so a placeholder
-    // there is never substituted — Siri would show the braces.
-    for (final row in snippet.rows) {
-      final placeholder = placeholderNames(row.label).firstOrNull;
-      if (placeholder != null) {
-        throw InvalidGenerationSourceError(
-          'SnippetRow(label: "${row.label}") contains the placeholder '
-          '"{$placeholder}", but a row label is static text and is rendered '
-          'literally. Put the placeholder in the row\'s "value" instead.',
-          element: element,
-        );
-      }
-    }
-
     final names = parameters.map((p) => p.fieldName).toSet();
     for (final template in snippet.templates) {
       for (final placeholder in placeholderNames(template)) {
@@ -578,10 +554,20 @@ class IntentAnalyzer {
   }
 
   GenerableInfo? _resolveGenerable(FieldElement field) {
+    const analyzer = GenerableAnalyzer();
+    if (field.type case InterfaceType(
+      isDartCoreList: true,
+      typeArguments: [InterfaceType(element: final ClassElement item)],
+    ) when analyzer.hasGenerableSpecAnnotation(item)) {
+      throw InvalidGenerationSourceError(
+        '@IntentParam "${field.name}" is a list of `${item.name}`. A list of '
+        'generable entities can only be a property of another one: wrap it in '
+        'a @GenerableEntitySpec class.',
+        element: field,
+      );
+    }
     final typeElement = field.type.element;
-    return typeElement is ClassElement
-        ? const GenerableAnalyzer().analyze(typeElement)
-        : null;
+    return typeElement is ClassElement ? analyzer.analyze(typeElement) : null;
   }
 
   /// Resolves the union (#53) when [field]'s type is a `@UnionValueSpec`

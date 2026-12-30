@@ -15,6 +15,12 @@
 /// valid. Use [AppSchemas.of] to build one for a schema this catalog doesn't
 /// name yet.
 ///
+/// Each schema asks for properties or parameters with set names and types, listed
+/// on its page in Apple's documentation. A build without them fails when Xcode
+/// exports the App Intents metadata; `generate_swift` warns about what is
+/// missing. Not every schema here can be satisfied with the types this package
+/// generates.
+///
 /// Apple replaced the older `AssistantSchema` with `AppSchema`; the macro call
 /// sites and identifier strings are identical, so this catalog applies to both.
 library;
@@ -44,6 +50,9 @@ enum AppSchemaDomain {
   /// `clock` — alarms, timers, world clocks.
   clock('clock'),
 
+  /// `files` — files and folders.
+  files('files'),
+
   /// `imageGeneration` — image generation (e.g. Image Playground).
   imageGeneration('imageGeneration'),
 
@@ -67,6 +76,9 @@ enum AppSchemaDomain {
 
   /// `photos` — photo and video libraries.
   photos('photos'),
+
+  /// `presentation` — slide decks.
+  presentation('presentation'),
 
   /// `reader` — long-form reading.
   reader('reader'),
@@ -120,7 +132,7 @@ enum AppSchemaDomain {
 ///
 /// ```dart
 /// @EntitySpec(identifier: '…', title: '…', pluralTitle: '…',
-///     schema: AppSchemas.messages.message)
+///     schema: AppSchemas.photos.recognizedPerson)
 /// ```
 ///
 /// Not every schema is listed (the set grows with each OS). For one this

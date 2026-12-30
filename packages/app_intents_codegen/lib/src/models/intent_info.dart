@@ -332,11 +332,13 @@ bool _nullableListEquals<T>(List<T>? a, List<T>? b) {
   return _listEquals(a, b);
 }
 
-/// The distinct generable entities [intents] take, in first-use order.
+/// The distinct generable entities [intents] take, and the ones nested in
+/// them, in first-use order.
 List<GenerableInfo> generablesOf(Iterable<IntentInfo> intents) => {
   for (final intent in intents)
     for (final param in intent.parameters)
-      if (param.generableInfo case final info?) info.className: info,
+      if (param.generableInfo case final info?)
+        for (final generable in info.withNested) generable.className: generable,
 }.values.toList();
 
 /// Every template on [info] that may read the Dart handler's returned map:

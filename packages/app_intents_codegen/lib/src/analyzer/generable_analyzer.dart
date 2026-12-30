@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use, unnecessary_non_null_assertion
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/type.dart';
 import 'package:source_gen/source_gen.dart';
 
 import '../generator/placeholders.dart';
@@ -31,7 +32,10 @@ class GenerableAnalyzer {
   ///
   /// Throws for a property Siri could not fill. In Swift that is a build error
   /// that also drops the target's whole App Intents metadata.
-  GenerableInfo? analyze(ClassElement element) {
+  GenerableInfo? analyze(ClassElement element) => _analyze(element, const []);
+
+  /// [enclosing] holds the classes [element] is nested in, outermost first.
+  GenerableInfo? _analyze(ClassElement element, List<ClassElement> enclosing) {
     final annotation = _generableSpecChecker.firstAnnotationOfExact(element);
     if (annotation == null) return null;
 
@@ -47,7 +51,8 @@ class GenerableAnalyzer {
         ?.toStringValue();
 
     final properties = [
-      for (final field in element.fields) ?_analyzeProperty(field),
+      for (final field in element.fields)
+        ?_analyzeProperty(field, [...enclosing, element]),
     ];
     if (properties.isEmpty) {
       throw InvalidGenerationSourceError(
@@ -66,7 +71,10 @@ class GenerableAnalyzer {
     );
   }
 
-  GenerablePropertyInfo? _analyzeProperty(FieldElement field) {
+  GenerablePropertyInfo? _analyzeProperty(
+    FieldElement field,
+    List<ClassElement> enclosing,
+  ) {
     final annotation = _entityPropertyChecker.firstAnnotationOfExact(field);
     if (annotation == null) return null;
 
@@ -95,30 +103,50 @@ class GenerableAnalyzer {
       );
     }
 
-    final dartType = field.type.getDisplayString();
-    final baseType = dartType.endsWith('?')
-        ? dartType.substring(0, dartType.length - 1)
-        : dartType;
-    final enumCases = _enumCases(field);
-    if (enumCases == null && !_valueTypes.contains(baseType)) {
+    final type = field.type;
+    final element = type is InterfaceType && type.isDartCoreList
+        ? type.typeArguments.single.element
+        : type.element;
+    final property = GenerablePropertyInfo(
+      fieldName: field.name!,
+      dartType: type.getDisplayString(),
+      title: annotation.getField('title')?.toStringValue() ?? field.name!,
+      description: description,
+      enumCases: _enumCases(element),
+      generable: _nestedGenerable(field, element, enclosing),
+    );
+    final fillable =
+        property.enumCases != null ||
+        property.generable != null ||
+        _valueTypes.contains(property.elementType);
+    if (!fillable || property.elementType.endsWith('?')) {
       throw InvalidGenerationSourceError(
-        '`${field.name}` has the type `$dartType`, which Siri cannot fill in. '
-        'Use ${_valueTypes.join('/')} or an @EnumSpec enum.',
+        '`${field.name}` has the type `${property.dartType}`, which Siri '
+        'cannot fill in. Use ${_valueTypes.join('/')}, an @EnumSpec enum, '
+        'another @GenerableEntitySpec class, or a List of one of them.',
         element: field,
       );
     }
-
-    return GenerablePropertyInfo(
-      fieldName: field.name!,
-      dartType: dartType,
-      title: annotation.getField('title')?.toStringValue() ?? field.name!,
-      description: description,
-      enumCases: enumCases,
-    );
+    return property;
   }
 
-  List<String>? _enumCases(FieldElement field) {
-    final type = field.type.element;
+  GenerableInfo? _nestedGenerable(
+    FieldElement field,
+    Element? type,
+    List<ClassElement> enclosing,
+  ) {
+    if (type is! ClassElement) return null;
+    if (enclosing.contains(type)) {
+      throw InvalidGenerationSourceError(
+        '`${field.name}` puts `${type.name}` inside itself. Siri fills in a '
+        'fixed set of values, so the classes cannot repeat.',
+        element: field,
+      );
+    }
+    return _analyze(type, enclosing);
+  }
+
+  List<String>? _enumCases(Element? type) {
     if (type is! EnumElement) return null;
     final info = const EnumAnalyzer().analyze(type);
     return info?.cases.map((c) => c.name).toList();

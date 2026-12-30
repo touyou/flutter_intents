@@ -53,6 +53,9 @@ class XcstringsGenerator {
 
     for (final entity in result.entities) {
       strings.add(entity.title);
+      for (final row in entity.snippet?.rows ?? const []) {
+        strings.add(row.label);
+      }
       for (final property in entity.properties) {
         if (property.propertyTitle != null) {
           strings.add(property.propertyTitle!);
