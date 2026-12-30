@@ -1628,6 +1628,8 @@ to set.
 - An intent that takes a `video` entity, one with property descriptions or an
   `authenticationPolicy` (or a union with one), or a generable one moves to the
   27.3 branch with it, so it never names a type newer than itself. Its App Shortcut goes behind `if #available(iOS 27.3, *)`.
+  The same holds for the other versions: iOS 27.0 for an entity or enum with a
+  `schema`, and iOS 18.4, with no flag, for an entity with an `indexingKey`.
 
 ### Siri AI: tools and app skills
 

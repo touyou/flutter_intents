@@ -139,8 +139,9 @@ void main(List<String> args) {
         fieldName: 'body',
         dartType: 'String?',
         role: EntityPropertyRole.none,
-        exposeAsProperty: true, // #50 @Property
+        exposeAsProperty: true,
         propertyTitle: 'Body',
+        indexingKey: 'contentDescription', // #50
       ),
     ],
   );
@@ -301,6 +302,24 @@ void main(List<String> args) {
         title: 'Boards',
         isOptional: false,
         entityCollectionType: 'BoardEntity',
+      ),
+    ],
+  );
+
+  // A plain intent, and its App Shortcut below, as new as the entity it takes:
+  // iOS 27.0 with the schema, 18.4 for the indexingKey without.
+  const showBoardIntent = IntentInfo(
+    className: 'ShowBoardIntent',
+    identifier: 'com.example.app.showBoard',
+    title: 'Show Board',
+    implementation: IntentImplementationType.dart,
+    parameters: [
+      IntentParamInfo(
+        fieldName: 'board',
+        dartType: 'String',
+        title: 'Board',
+        isOptional: false,
+        entityType: 'BoardEntity',
       ),
     ],
   );
@@ -723,6 +742,7 @@ void main(List<String> args) {
   final intents = [
     renameBoardIntent,
     deleteBoardsIntent,
+    showBoardIntent,
     dialogIntent,
     nativeIntent,
     playIntent,
@@ -765,6 +785,12 @@ void main(List<String> args) {
         phrases: [r'Visit {place} in {applicationName}'],
         shortTitle: 'Visit Place',
         systemImageName: 'mappin',
+      ),
+      AppShortcutInfo(
+        intentClassName: 'ShowBoardIntent',
+        phrases: ['Show a board in {applicationName}'],
+        shortTitle: 'Show Board',
+        systemImageName: 'rectangle',
       ),
     ],
   );

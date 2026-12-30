@@ -14,6 +14,7 @@ for f in ${@:-variants/*.swift}; do
   if [ -n "$m" ]; then python3 - "$m" <<'P'
 import json,sys
 d=json.load(open(sys.argv[1]))
+print('   shortcuts:',len(d.get('autoShortcuts',[])),[x.get('actionIdentifier') for x in d.get('autoShortcuts',[])])
 print('   metadata: actions=%s entities=%s'%(list(d.get('actions',{})),list(d.get('entities',{}))))
 P
   cp "$m" out/$n.json

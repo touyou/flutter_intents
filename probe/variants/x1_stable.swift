@@ -403,7 +403,7 @@ struct RenameBoardIntent: AppIntent, LongRunningIntent, CancellableIntent {
     }
 }
 #else
-@available(iOS 17.0, *)
+@available(iOS 18.4, *)
 struct RenameBoardIntent: AppIntent {
     static var title: LocalizedStringResource = "Rename Board"
     static var description: IntentDescription =
@@ -477,7 +477,7 @@ struct DeleteBoardsIntent: AppIntent {
     }
 }
 #else
-@available(iOS 17.0, *)
+@available(iOS 18.4, *)
 struct DeleteBoardsIntent: AppIntent {
     static var title: LocalizedStringResource = "Delete Boards"
 
@@ -491,6 +491,46 @@ struct DeleteBoardsIntent: AppIntent {
             intent: "com.example.app.deleteBoards",
             params: [
                 "entities": entitiesIds
+            ]
+        )
+        return .result()
+    }
+}
+#endif
+
+#if APP_INTENTS_WWDC26
+@available(iOS 27.0, *)
+struct ShowBoardIntent: AppIntent {
+    static var title: LocalizedStringResource = "Show Board"
+
+    @Parameter(title: "Board")
+    var board: BoardEntity
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let _ = try await FlutterBridge.shared.invoke(
+            intent: "com.example.app.showBoard",
+            params: [
+                "board": board.id
+            ]
+        )
+        return .result()
+    }
+}
+#else
+@available(iOS 18.4, *)
+struct ShowBoardIntent: AppIntent {
+    static var title: LocalizedStringResource = "Show Board"
+
+    @Parameter(title: "Board")
+    var board: BoardEntity
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let _ = try await FlutterBridge.shared.invoke(
+            intent: "com.example.app.showBoard",
+            params: [
+                "board": board.id
             ]
         )
         return .result()
@@ -1081,7 +1121,7 @@ struct BoardEntity: AppEntity {
     var creationDate: Date
     @Property(title: "Modified")
     var lastModificationDate: Date
-    @Property(title: "Body")
+    @Property(title: "Body", indexingKey: \.contentDescription)
     var body: String?
 
     init(id: String, title: String, creationDate: Date = Date(), lastModificationDate: Date = Date(), body: String? = nil) {
@@ -1184,7 +1224,7 @@ extension BoardEntity: IndexedEntity {
 }
 
 #else
-@available(iOS 17.0, *)
+@available(iOS 18.4, *)
 struct BoardEntity: AppEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation =
         TypeDisplayRepresentation(name: "Board")
@@ -1197,7 +1237,7 @@ struct BoardEntity: AppEntity {
     var creationDate: Date
     @Property(title: "Modified")
     var lastModificationDate: Date
-    @Property(title: "Body")
+    @Property(title: "Body", indexingKey: \.contentDescription)
     var body: String?
 
     init(id: String, title: String, creationDate: Date = Date(), lastModificationDate: Date = Date(), body: String? = nil) {
@@ -1213,7 +1253,7 @@ struct BoardEntity: AppEntity {
     }
 }
 
-@available(iOS 17.0, *)
+@available(iOS 18.4, *)
 struct BoardEntityQuery: EntityQuery {
     /// App Group UserDefaults key written from Dart via setCachedValue.
     static let cacheKey = "app_intents.entities.com.example.app.BoardEntity"
@@ -2545,6 +2585,7 @@ func registerOnscreenEntities() {
             guard #available(iOS 27.0, *) else { return nil }
             return EntityIdentifier(for: BoardEntity.self, identifier: id)
             #else
+            guard #available(iOS 18.4, *) else { return nil }
             return EntityIdentifier(for: BoardEntity.self, identifier: id)
             #endif
         case "com.example.app.StoreEntity":
@@ -2586,7 +2627,6 @@ func registerOnscreenEntities() {
     }
 }
 
-#if APP_INTENTS_WWDC26 && canImport(AppIntents, _version: 301.2)
 /// `AppShortcutsBuilder` accepts `if #available` only from iOS 17.4.
 @available(iOS 17.0, *)
 @resultBuilder
@@ -2607,15 +2647,10 @@ enum AvailabilityShortcutsBuilder {
         shortcuts ?? []
     }
 }
-#endif
 
 @available(iOS 17.0, *)
 struct AppShortcuts: AppShortcutsProvider {
-    #if APP_INTENTS_WWDC26 && canImport(AppIntents, _version: 301.2)
     @AvailabilityShortcutsBuilder
-    #else
-    @AppShortcutsBuilder
-    #endif
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: AnnounceTaskIntent(),
@@ -2645,6 +2680,29 @@ struct AppShortcuts: AppShortcutsProvider {
             shortTitle: "Visit Place",
             systemImageName: "mappin"
         )
+        #endif
+        #if APP_INTENTS_WWDC26
+        if #available(iOS 27.0, *) {
+            AppShortcut(
+                intent: ShowBoardIntent(),
+                phrases: [
+                    "Show a board in \(.applicationName)"
+                ],
+                shortTitle: "Show Board",
+                systemImageName: "rectangle"
+            )
+        }
+        #else
+        if #available(iOS 18.4, *) {
+            AppShortcut(
+                intent: ShowBoardIntent(),
+                phrases: [
+                    "Show a board in \(.applicationName)"
+                ],
+                shortTitle: "Show Board",
+                systemImageName: "rectangle"
+            )
+        }
         #endif
     }
 }
