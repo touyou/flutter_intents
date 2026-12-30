@@ -1,6 +1,6 @@
 # ADR 0004: オンスクリーン認識・スニペットビューの実現可能性 (#56)
 
-- **ステータス**: Accepted — GO 判定の NSUserActivity 紐付けを**スキャフォルド実装**（プラグイン `setOnscreenEntity`/`clearOnscreenEntity`、安定 API）。`appEntityIdentifier` の AppEntity 関連付け（iOS 26、具体型必要）と実機 PoC は後続。per-view 注釈は NO-GO、スニペットは別件
+- **ステータス**: Accepted — 実装済み（2026-12-30）。画面単位の紐付けに加え、**リストの項目単位も対応**（NO-GO を取り消し。末尾の追記）。Siri が「これ」を解決するかは実機で未確認
 - **関連 issue**: #56
 - **形式**: 他の ADR と異なり、これは **GO / NO-GO 判定**であって実装ブループリントではない
 
@@ -75,3 +75,29 @@
 
 この ADR は調査結果であり、**実装着手は (1) の PoC 成功を条件**とする。
 (2) は対応しないことを明記し、(3) は別途テンプレート機能として再起票するのが妥当。
+
+## 追記（2026-12-30）: 項目単位の注釈は NO-GO ではなかった
+
+上の判定 2 は SwiftUI の修飾子だけを見ていた。UIKit には、独自に描画するビューのための
+API がある。
+
+- [`UIView.appEntityUIElementProvider`](https://developer.apple.com/documentation/uikit/uiview/appentityuielementprovider)
+  （iOS 18.4）。ビュー 1 つの中のどこに何があるかを、`AppEntityUIElement`（識別子・矩形・選択状態）の
+  配列で返す。Apple の例は Metal で描く写真グリッドで、`FlutterView` と同じ条件
+- [Providing contextual cues…](https://developer.apple.com/documentation/appintents/providing-contextual-cues-to-apple-intelligence-and-siri)
+  も「すべてを 1 つのビューに描くアプリ」にこの方法を挙げている
+
+`NSUserActivity.appEntityIdentifier` は iOS 18.2 からで、上の本文にある iOS 26 は誤り。
+どちらも安定 API なので `#if` は要らない。
+
+### 決定
+
+- **具体型の壁**: codegen が `registerOnscreenEntities()` を出し、「文字列の組 →
+  `EntityIdentifier`」のクロージャをプラグインに渡す。画面単位と項目単位の両方がこれを使う。
+  手書きの `onscreenEntityBinder` は消した
+- **画面単位**: アクティビティを `FlutterViewController.userActivity` にも置く。Apple は、
+  ビューかレスポンダに付けるよう案内している
+- **項目単位**: プロバイダは同期で呼ばれ、MethodChannel では Dart に聞き返せない。そこで
+  `OnscreenEntityRegion` が、フレームのあとに見えている項目の矩形を先に送っておく
+  （変わったときだけ、最短 300 ms 間隔）
+- PoC の成功を待ってから配線する、という条件は外した。配線が無いと実機で確かめられないため

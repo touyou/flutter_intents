@@ -488,6 +488,12 @@ class _HarnessPlatform extends MethodChannelAppIntents {
   Future<void> clearOnscreenEntity() async => _record('clearOnscreenEntity');
 
   @override
+  Future<void> setOnscreenEntities(List<OnscreenEntity> entities) async =>
+      _record('setOnscreenEntities', {
+        'entities': [for (final entity in entities) entity.toMap()],
+      });
+
+  @override
   Future<void> updateAppShortcutParameters() async =>
       _record('updateAppShortcutParameters');
 

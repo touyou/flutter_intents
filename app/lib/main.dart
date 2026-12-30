@@ -170,6 +170,12 @@ class _TaskListPageState extends State<TaskListPage> {
     await TaskRepository.instance.toggleTaskCompletion(task.id);
   }
 
+  void _openTask(Task task) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => TaskDetailPage(task: task)));
+  }
+
   Future<void> _deleteTask(Task task) async {
     await TaskRepository.instance.deleteTask(task.id);
   }
@@ -192,10 +198,17 @@ class _TaskListPageState extends State<TaskListPage> {
               itemCount: _tasks.length,
               itemBuilder: (context, index) {
                 final task = _tasks[index];
-                return TaskTile(
-                  task: task,
-                  onToggle: () => _toggleTask(task),
-                  onDelete: () => _deleteTask(task),
+                // Lets Siri find the row someone means by "this task".
+                return OnscreenEntityRegion(
+                  key: ValueKey(task.id),
+                  entityIdentifier: taskEntityIdentifier,
+                  entityId: task.id,
+                  child: TaskTile(
+                    task: task,
+                    onOpen: () => _openTask(task),
+                    onToggle: () => _toggleTask(task),
+                    onDelete: () => _deleteTask(task),
+                  ),
                 );
               },
             ),
@@ -208,15 +221,41 @@ class _TaskListPageState extends State<TaskListPage> {
   }
 }
 
+/// A screen about one task: "this" means the whole screen.
+class TaskDetailPage extends StatelessWidget {
+  const TaskDetailPage({super.key, required this.task});
+
+  final Task task;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(task.title)),
+      body: OnscreenEntityRegion(
+        entityIdentifier: taskEntityIdentifier,
+        entityId: task.id,
+        child: SizedBox.expand(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(task.description ?? 'No description'),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class TaskTile extends StatelessWidget {
   const TaskTile({
     super.key,
     required this.task,
+    required this.onOpen,
     required this.onToggle,
     required this.onDelete,
   });
 
   final Task task;
+  final VoidCallback onOpen;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
 
@@ -233,6 +272,7 @@ class TaskTile extends StatelessWidget {
         child: const Icon(Icons.delete, color: Colors.white),
       ),
       child: ListTile(
+        onTap: onOpen,
         leading: Checkbox(
           value: task.isCompleted,
           onChanged: (_) => onToggle(),

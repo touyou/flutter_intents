@@ -402,6 +402,10 @@ if #available(iOS 17.0, *) {
       return try await plugin.getSuggestedEntitiesAsync(entityIdentifier: entityIdentifier)
     }
 
+    // Only when you tell Siri what is on screen. See "Onscreen entity
+    // awareness" below.
+    registerOnscreenEntities()
+
     // Only when you declare @AppShortcutsProvider: lets the system fetch the
     // shortcut parameters now and after every entity cache write. Without it,
     // a phrase with an entity parameter never appears. See "Shortcuts with an
@@ -2075,22 +2079,49 @@ existing query path (which is what reaches Dart) and hands the result to
 
 ### Onscreen entity awareness (#56)
 
-Bind the primary entity shown on screen to an `NSUserActivity` so Siri can
-resolve "this". Call as the user navigates:
+Tell Siri which entities your screen shows, so that "this" or "the second one"
+finds them. It uses stable APIs (iOS 18.2 / 18.4), so it needs no experimental
+flag. Call the generated registration once in `AppDelegate`:
 
-```dart
-await AppIntents().setOnscreenEntity(
-  'com.example.app.TaskEntity', task.id, title: task.title,
-);
-// when leaving the screen:
-await AppIntents().clearOnscreenEntity();
+```swift
+if #available(iOS 17.0, *) {
+  registerOnscreenEntities()
+}
 ```
 
-This scaffold uses stable APIs (`becomeCurrent` / `targetContentIdentifier`).
-The iOS 26+ `appEntityIdentifier` AppEntity association needs the concrete
-entity type and is wired in `AppDelegate` (see native wiring); on-device
-verification is recommended before relying on it. Per-view annotation
-(`.appEntityIdentifier`) is **not supported** for Flutter (no SwiftUI view tree).
+Then wrap what shows an entity: each item of a list or grid, or the whole body of
+a screen about one entity. The package reports what is visible and where, also
+while someone scrolls or changes screens.
+
+```dart
+OnscreenEntityRegion(
+  entityIdentifier: 'com.example.app.TaskEntity',
+  entityId: task.id,
+  isSelected: task.id == selectedId,
+  child: TaskTile(task: task),
+)
+```
+
+Flutter draws everything in one view, so this uses the API Apple has for views
+with custom drawing,
+[`appEntityUIElementProvider`](https://developer.apple.com/documentation/uikit/uiview/appentityuielementprovider).
+If you track positions yourself, call `AppIntents().setOnscreenEntities([...])`
+instead of using the widget.
+
+`AppIntents().setOnscreenEntity(type, id, title:)` puts one entity on an
+`NSUserActivity` instead. It works from iOS 18.2, but does not follow your
+routes: set it each time the screen comes to the front, and call
+`clearOnscreenEntity()` only when no other screen has set one since.
+
+- Only what can be seen is reported. For "share the selected ones" with selected
+  items scrolled away, report them yourself with `setOnscreenEntities`. That
+  replaces the whole list, so don't mix it with `OnscreenEntityRegion` on the same
+  screen.
+- Siri looks the entity up with its query, so the entity needs a query that can
+  answer for that id.
+- An entity with a dual identifier (`@EntityStableId`) is not reported when the
+  `donation` feature is on.
+- Siri resolving "this" has not been confirmed on a device yet.
 
 ### Native wiring for experimental bridges
 
@@ -2152,14 +2183,6 @@ AppIntentsPlugin.intentDonationForwarder = { id, params in
 // Register each intent's generated donator (one call per donatable intent):
 if #available(iOS 17.0, *) {
   registerCreateTaskIntentSpecDonator()
-}
-
-// #56 onscreen association: set appEntityIdentifier from the concrete entity type.
-if #available(iOS 26.0, *) {
-  AppIntentsPlugin.onscreenEntityBinder = { activity, entityIdentifier, entityId in
-    // Map entityIdentifier → your concrete AppEntity type, then:
-    // activity.appEntityIdentifier = EntityIdentifier(for: SongEntity.self, identifier: entityId)
-  }
 }
 #endif
 ```

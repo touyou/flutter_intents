@@ -121,30 +121,10 @@ void main() {
       expect(result, contains('case "inferredLocation":'));
     });
 
-    test('parses fractional-second ISO-8601, which Dart always emits', () {
-      // DateTime.toIso8601String() always includes fractional seconds, which a
-      // default ISO8601DateFormatter rejects. A rejected date drops the whole
-      // donation, and because the API replaces the app's entire set, a batch of
-      // only date donations would clear everything instead.
+    test('reads a date sent from Dart with the bridge', () {
       final result = _generate(relevantIntents: true);
-      expect(result, contains('func appIntentsParseISO8601('));
-      expect(
-        result,
-        contains(
-          'fractional.formatOptions = '
-          '[.withInternetDateTime, .withFractionalSeconds]',
-        ),
-      );
-      // ...and still accepts second precision, which the fractional formatter
-      // on its own rejects.
-      expect(
-        result,
-        contains('return ISO8601DateFormatter().date(from: value)'),
-      );
-      expect(
-        result,
-        isNot(contains('ISO8601DateFormatter().date(from: start')),
-      );
+      expect(result, contains('let date = DartDate.parse(value)'));
+      expect(result, contains('let start = DartDate.parse(startValue),'));
     });
 
     test('a DateTime parameter crosses the channel as a string', () {
@@ -169,7 +149,7 @@ void main() {
       );
 
       expect(result, contains('parameters["dueDate"] as? String,'));
-      expect(result, contains('let date = appIntentsParseISO8601(value) {'));
+      expect(result, contains('let date = DartDate.parse(value) {'));
       expect(result, contains('intent.dueDate = date'));
       expect(result, isNot(contains('as? Date')));
     });

@@ -1,5 +1,7 @@
 ## Unreleased
 
+- iOS: a `DateTime` `@EntityProperty` is read from the entity's map. It used to be the time of the query, or `nil` when nullable, whatever the app sent. Write it with `toIso8601String()`, as `toJson` methods usually do. Donated intents (`donatable: true`) lost their `DateTime` parameters for the same reason and keep them now. Regenerate your Swift; it needs the `AppIntentsBridge` from the same release.
+- iOS: `registerOnscreenEntities()` is generated whenever there are entities, for `AppIntents().setOnscreenEntity` and `OnscreenEntityRegion` (#56). It needs the `app_intents` from the same release, and every file with entities now imports `app_intents`, so it compiles only in targets that link Flutter.
 - `generate_swift` warns when a `schema:` declaration lacks something its App Schema asks for, naming the property or parameter. Such a build used to fail only at its last step, the App Intents metadata export (#246).
 - iOS: a nullable intent parameter with an `entityType` or `enumType` is optional in the generated Swift too. It was emitted as required, so the system always asked for it. Regenerate your Swift.
 - iOS (experimental): an intent with a `schema` takes a list of entities as an array, as App Schemas ask. With `rich-types` it was an `EntityCollection`, and a delete schema such as `whiteboard.deleteBoard` did not compile.

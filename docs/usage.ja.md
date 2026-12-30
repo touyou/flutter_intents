@@ -385,6 +385,9 @@ if #available(iOS 17.0, *) {
       return try await plugin.getSuggestedEntitiesAsync(entityIdentifier: entityIdentifier)
     }
 
+    // 画面のエンティティを Siri に伝える場合のみ（後述「オンスクリーン認識」参照）。
+    registerOnscreenEntities()
+
     // @AppShortcutsProvider を宣言している場合のみ。ショートカットのパラメータを
     // 今すぐ、そしてエンティティキャッシュへの書き込みのたびに取得させる。これがないと
     // エンティティパラメータを含むフレーズは表示されない（後述「エンティティパラメータを
@@ -2010,22 +2013,45 @@ AppIntents().registerValueQueryHandler(
 
 ### オンスクリーン認識 (#56)
 
-画面に表示中の主要エンティティを `NSUserActivity` に紐付け、Siri が「これ」を解決できる
-ようにします。画面遷移に合わせて呼びます:
+画面に出ているエンティティを Siri に伝え、「これ」「2 番目の」で見つけられるようにします。
+安定 API（iOS 18.2 / 18.4）を使うので、実験的フラグは要りません。生成される登録関数を
+`AppDelegate` で 1 回呼びます:
 
-```dart
-await AppIntents().setOnscreenEntity(
-  'com.example.app.TaskEntity', task.id, title: task.title,
-);
-// 画面を離れるとき:
-await AppIntents().clearOnscreenEntity();
+```swift
+if #available(iOS 17.0, *) {
+  registerOnscreenEntities()
+}
 ```
 
-このスキャフォルドは安定 API（`becomeCurrent` / `targetContentIdentifier`）を使います。
-iOS 26+ の `appEntityIdentifier` による AppEntity 関連付けは具体エンティティ型が必要で
-`AppDelegate` で配線します（ネイティブ配線参照）。依存する前に実機検証を推奨します。
-個別ビュー注釈（`.appEntityIdentifier`）は Flutter では**非対応**です（SwiftUI ビュー
-ツリーが無いため）。
+そのうえで、エンティティを見せている部分を包みます。リストやグリッドなら項目を 1 つずつ、
+1 つのエンティティの画面なら本文全体です。見えているものとその位置を、スクロール中や画面が
+変わったときもパッケージが伝えます。
+
+```dart
+OnscreenEntityRegion(
+  entityIdentifier: 'com.example.app.TaskEntity',
+  entityId: task.id,
+  isSelected: task.id == selectedId,
+  child: TaskTile(task: task),
+)
+```
+
+Flutter は全体を 1 つのビューに描くので、独自に描画するビューのための Apple の API
+[`appEntityUIElementProvider`](https://developer.apple.com/documentation/uikit/uiview/appentityuielementprovider)
+を使います。位置を自分で管理しているなら、ウィジェットの代わりに
+`AppIntents().setOnscreenEntities([...])` を呼びます。
+
+`AppIntents().setOnscreenEntity(type, id, title:)` は、1 つのエンティティを
+`NSUserActivity` に載せます。iOS 18.2 から使えますが、画面の移動には追従しません。その画面が
+前に出るたびに呼び、`clearOnscreenEntity()` は、あとから別の画面が設定していないときだけ
+呼びます。
+
+- 伝わるのは見えているものだけです。選択した項目がスクロールで隠れていても「選んだものを
+  共有して」に答えたいときは、`setOnscreenEntities` で自分で伝えます。一覧を丸ごと置き換える
+  ので、同じ画面で `OnscreenEntityRegion` と一緒には使わないでください。
+- Siri はエンティティをクエリで引くので、その id に答えられるクエリが必要です。
+- 二重の識別子（`@EntityStableId`）を持つエンティティは、`donation` を有効にすると伝わりません。
+- Siri が「これ」を解決することは、まだ実機で確かめていません。
 
 ### 実験的ブリッジのネイティブ配線
 
@@ -2074,14 +2100,6 @@ AppIntentsPlugin.relevantEntitiesDonationForwarder = { id, operation, entities, 
 // 各エンティティの生成 donator を登録（relevantEntities エンティティごとに1回）:
 if #available(iOS 27.0, *) {
   registerSongEntityRelevantEntitiesDonator()
-}
-
-// #56 オンスクリーン関連付け: 具体エンティティ型から appEntityIdentifier を設定。
-if #available(iOS 26.0, *) {
-  AppIntentsPlugin.onscreenEntityBinder = { activity, entityIdentifier, entityId in
-    // entityIdentifier を具体 AppEntity 型にマップしてから:
-    // activity.appEntityIdentifier = EntityIdentifier(for: SongEntity.self, identifier: entityId)
-  }
 }
 #endif
 ```
