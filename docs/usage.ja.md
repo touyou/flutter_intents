@@ -1588,7 +1588,7 @@ Conditions**（Swift フラグ）に `APP_INTENTS_WWDC26` を追加します。�
   [Siri が値を埋める型](#siri-が値を埋める型)を見てください。
 - `@EntitySpec(snippet:)` は 27.3 で準拠を 1 つ足すだけで、エンティティそのものは
   変わりません。[エンティティのカード](#エンティティのカード)を見てください。
-- `video` のエンティティ、説明文や認証の指定の付いたエンティティ（またはそれらを含む union）、generable
+- `video` のエンティティ、説明文や認証の指定の付いたエンティティ（`rich-types` ではそれらを含む union も）、generable
   エンティティを受け取る Intent は、一緒に 27.3 の分岐へ移ります。その App Shortcut は
   `if #available(iOS 27.3, *)` で囲まれます。同じように、`schema` 付きのエンティティや
   enum を受け取る Intent は、`app-schema` を有効にすると iOS 27.0 からになります。`indexingKey` 付きの

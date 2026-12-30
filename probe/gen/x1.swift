@@ -503,10 +503,7 @@ struct DeleteBoardsIntent: AppIntent {
 struct ShowBoardIntent: AppIntent {
     static var title: LocalizedStringResource = "Show Board"
 
-    @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .foreground }
-
-    static var openAppWhenRun: Bool { true }
 
     @Parameter(title: "Board")
     var board: BoardEntity

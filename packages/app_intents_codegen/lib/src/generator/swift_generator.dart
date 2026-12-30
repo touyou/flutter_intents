@@ -4083,7 +4083,16 @@ class SwiftGenerator {
     _writeIntentDescription(buffer, info);
     _writeIntentAuthenticationPolicy(buffer, info);
 
-    _writeForegroundMode(buffer, info);
+    // supportedModes / openAppWhenRun
+    if (_needsForeground(info)) {
+      buffer.writeln();
+      buffer.writeln('$_indent@available(iOS 26.0, *)');
+      buffer.writeln(
+        '${_indent}static var supportedModes: IntentModes { .foreground }',
+      );
+      buffer.writeln();
+      buffer.writeln('${_indent}static var openAppWhenRun: Bool { true }');
+    }
 
     _writeParameterSummary(buffer, info);
     _writeIntentParameters(buffer, info);
@@ -4131,7 +4140,14 @@ class SwiftGenerator {
     _writeIntentDescription(buffer, info);
     _writeIntentAuthenticationPolicy(buffer, info);
 
-    _writeForegroundMode(buffer, info);
+    // No `openAppWhenRun` or `@available` here: this form is iOS 26.4 or later,
+    // and a member cannot be available earlier than its struct.
+    if (_needsForeground(info)) {
+      buffer.writeln();
+      buffer.writeln(
+        '${_indent}static var supportedModes: IntentModes { .foreground }',
+      );
+    }
 
     if (executionTargets.isNotEmpty) {
       final members = executionTargets.map(_executionTargetToSwift).join(', ');
@@ -4148,19 +4164,6 @@ class SwiftGenerator {
     _writeExperimentalPerformMethod(buffer, info, nativeRichTypes);
 
     buffer.write('}');
-  }
-
-  /// Writes what brings the app to the front for a foreground or URL scheme
-  /// intent.
-  void _writeForegroundMode(StringBuffer buffer, IntentInfo info) {
-    if (!_needsForeground(info)) return;
-    buffer.writeln();
-    buffer.writeln('$_indent@available(iOS 26.0, *)');
-    buffer.writeln(
-      '${_indent}static var supportedModes: IntentModes { .foreground }',
-    );
-    buffer.writeln();
-    buffer.writeln('${_indent}static var openAppWhenRun: Bool { true }');
   }
 
   /// Writes the static `title` declaration.

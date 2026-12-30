@@ -340,9 +340,7 @@ struct RenameBoardIntentSnippetView: View {
 @available(iOS 27.0, *)
 @AppIntent(schema: .whiteboard.updateBoard)
 struct RenameBoardIntent: AppIntent, LongRunningIntent, CancellableIntent {
-    @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .foreground }
-    static var openAppWhenRun: Bool { true }
     static var title: LocalizedStringResource = "Rename Board"
     static var description: IntentDescription =
         IntentDescription("Renames a board")
@@ -408,9 +406,6 @@ struct RenameBoardIntent: AppIntent, LongRunningIntent, CancellableIntent {
 #else
 @available(iOS 18.4, *)
 struct RenameBoardIntent: AppIntent {
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { .foreground }
-    static var openAppWhenRun: Bool { true }
     static var title: LocalizedStringResource = "Rename Board"
     static var description: IntentDescription =
         IntentDescription("Renames a board")
@@ -465,9 +460,7 @@ struct RenameBoardIntent: AppIntent {
 @available(iOS 27.0, *)
 @AppIntent(schema: .whiteboard.deleteBoard)
 struct DeleteBoardsIntent: AppIntent {
-    @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .foreground }
-    static var openAppWhenRun: Bool { true }
     static var title: LocalizedStringResource = "Delete Boards"
 
     @Parameter(title: "Boards")
@@ -488,9 +481,6 @@ struct DeleteBoardsIntent: AppIntent {
 #else
 @available(iOS 18.4, *)
 struct DeleteBoardsIntent: AppIntent {
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { .foreground }
-    static var openAppWhenRun: Bool { true }
     static var title: LocalizedStringResource = "Delete Boards"
 
     @Parameter(title: "Boards")
@@ -515,10 +505,7 @@ struct DeleteBoardsIntent: AppIntent {
 struct ShowBoardIntent: AppIntent {
     static var title: LocalizedStringResource = "Show Board"
 
-    @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .foreground }
-
-    static var openAppWhenRun: Bool { true }
 
     @Parameter(title: "Board")
     var board: BoardEntity

@@ -304,19 +304,56 @@ void main() {
         swift.indexOf(_declaration('iOS 18.4')),
       );
 
-      expect(wwdc, contains('supportedModes: IntentModes { .foreground }'));
-      expect(wwdc, contains('openAppWhenRun: Bool { true }'));
+      expect(
+        wwdc,
+        contains(
+          '"Open Note"\n\n'
+          '    static var supportedModes: IntentModes { .foreground }\n',
+        ),
+      );
+      expect(wwdc, isNot(contains('    @available(')));
       expect(wwdc, contains('AppIntentsPlugin.setPendingAction('));
     });
 
     test('runs long only with the long-running feature', () {
       final swift = _only(ExperimentalFeature.appSchema).generateAll(
-        intents: [_intent(_byType, cancellable: true)],
-        entities: [_note(schema: 'whiteboard.board')],
+        intents: const [
+          IntentInfo(
+            className: 'OpenNoteIntent',
+            identifier: 'com.example.openNote',
+            title: 'Open Note',
+            implementation: IntentImplementationType.dart,
+            schema: 'whiteboard.openBoard',
+            longRunning: true,
+            cancellable: true,
+            executionTargets: [IntentExecutionTargetType.main],
+            parameters: [],
+          ),
+        ],
       );
 
       expect(swift, contains('${_declaration('iOS 27.0')}AppIntent {'));
-      expect(swift, isNot(contains('withIntentCancellationHandler')));
+      expect(swift, isNot(contains('performBackgroundTask')));
+      expect(swift, isNot(contains('allowedExecutionTargets')));
+    });
+
+    test('imports the bridge a cancellable foreground intent calls', () {
+      final swift = _only(ExperimentalFeature.longRunning).generateAll(
+        intents: const [
+          IntentInfo(
+            className: 'SyncIntent',
+            identifier: 'com.example.sync',
+            title: 'Sync',
+            implementation: IntentImplementationType.dart,
+            supportedModes: IntentModeType.foreground,
+            cancellable: true,
+            parameters: [],
+          ),
+        ],
+      );
+
+      expect(swift, contains('FlutterBridge.shared.invoke('));
+      expect(swift, contains('import AppIntentsBridge\n'));
     });
   });
 }
