@@ -3,7 +3,10 @@
 // the load-bearing check (golden tests only assert the emitted strings, not
 // that they compile). Driven by `scripts/verify_experimental_swift.sh`.
 //
-// Usage: dart run tool/emit_experimental_swift.dart <out.swift>
+// Usage: dart run tool/emit_experimental_swift.dart <out.swift> [--exportable]
+//
+// `--exportable` drops the schemas this package cannot satisfy yet, so an app
+// target that compiles the output also gets through the metadata export.
 //
 // Avoids cache-key features (enumerable/indexed/persistedCacheKey) so the
 // output references only AppIntents + AppIntentsBridge (FlutterBridge), not the
@@ -18,9 +21,13 @@ import 'package:app_intents_codegen/src/models/generable_info.dart';
 import 'package:app_intents_codegen/src/models/intent_info.dart';
 import 'package:app_intents_codegen/src/models/snippet_info.dart';
 import 'package:app_intents_codegen/src/models/union_info.dart';
+import 'package:app_intents_codegen/src/schema/app_schema_check.dart';
 
 void main(List<String> args) {
-  final out = args.isNotEmpty ? args.first : 'GeneratedVerify.swift';
+  final exportable = args.contains('--exportable');
+  final out =
+      args.where((a) => !a.startsWith('--')).firstOrNull ??
+      'GeneratedVerify.swift';
 
   const gen = SwiftGenerator(
     experimental: ExperimentalFeatures(masterEnabled: true),
@@ -57,14 +64,14 @@ void main(List<String> args) {
     ],
   );
 
-  // Entity exercising already-merged #49 schema + #55 ownership + #50 indexingKey
+  // Entity exercising already-merged #49 schema + #55 ownership
   // (regression guard), again without cache-key features.
-  const messageEntity = EntityInfo(
-    className: 'MessageEntity',
-    identifier: 'com.example.app.MessageEntity',
-    title: 'Message',
-    pluralTitle: 'Messages',
-    schema: 'messages.message', // #49
+  const boardEntity = EntityInfo(
+    className: 'BoardEntity',
+    identifier: 'com.example.app.BoardEntity',
+    title: 'Board',
+    pluralTitle: 'Boards',
+    schema: 'whiteboard.board', // #49
     ownership: EntityOwnershipType.shared, // #55 ownership
     // #133: IndexedEntity + IndexedEntityQuery re-indexing.
     indexed: true,
@@ -84,12 +91,25 @@ void main(List<String> args) {
         role: EntityPropertyRole.title,
       ),
       EntityPropertyInfo(
+        fieldName: 'creationDate',
+        dartType: 'DateTime',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Created',
+      ),
+      EntityPropertyInfo(
+        fieldName: 'lastModificationDate',
+        dartType: 'DateTime',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Modified',
+      ),
+      EntityPropertyInfo(
         fieldName: 'body',
-        dartType: 'String',
+        dartType: 'String?',
         role: EntityPropertyRole.none,
         exposeAsProperty: true, // #50 @Property
         propertyTitle: 'Body',
-        indexingKey: 'contentDescription',
       ),
     ],
   );
@@ -178,21 +198,18 @@ void main(List<String> args) {
         dartClassName: 'ProductResult',
         entityType: 'ProductEntity',
       ),
-      UnionCaseInfo(
-        dartClassName: 'MessageResult',
-        entityType: 'MessageEntity',
-      ),
+      UnionCaseInfo(dartClassName: 'BoardResult', entityType: 'BoardEntity'),
     ],
   );
 
   // Intent exercising #52 execution control + #49 schema.
-  const sendIntent = IntentInfo(
-    className: 'SendMessageIntent',
-    identifier: 'com.example.app.sendMessage',
-    title: 'Send Message',
-    description: 'Sends a message',
+  const renameBoardIntent = IntentInfo(
+    className: 'RenameBoardIntent',
+    identifier: 'com.example.app.renameBoard',
+    title: 'Rename Board',
+    description: 'Renames a board',
     implementation: IntentImplementationType.dart,
-    schema: 'messages.sendMessage', // #49
+    schema: 'whiteboard.updateBoard', // #49
     longRunning: true, // #52
     cancellable: true, // #52
     // iOS 16 API emitted in both branches of a dual-branch intent.
@@ -201,17 +218,24 @@ void main(List<String> args) {
     // A `{result.…}` template on a long-running intent: the invoke runs inside
     // the wrapper closure, so the payload must be bound outside it or the
     // interpolation locals are out of scope at the return statement.
-    resultDialogTemplate: 'Sent to {result.recipient}',
+    resultDialogTemplate: 'Renamed to {result.title}',
     snippet: SnippetInfo(
-      title: '{result.recipient}',
+      title: '{result.title}',
       rows: [SnippetRowInfo(label: 'Status', value: '{result.status}')],
     ),
     parameters: [
       IntentParamInfo(
-        fieldName: 'text',
+        fieldName: 'target',
         dartType: 'String',
-        title: 'Text',
+        title: 'Board',
         isOptional: false,
+        entityType: 'BoardEntity',
+      ),
+      IntentParamInfo(
+        fieldName: 'title',
+        dartType: 'String?',
+        title: 'Title',
+        isOptional: true,
       ),
       // #131: an optional parameter the handler can ask the system to prompt
       // for mid-run. iOS 16 API, so it must compile in BOTH branches.
@@ -228,6 +252,24 @@ void main(List<String> args) {
         title: 'Due',
         isOptional: true,
         requestValue: true,
+      ),
+    ],
+  );
+
+  // `DeleteIntent` through a schema, whose entity list has to be an array.
+  const deleteBoardsIntent = IntentInfo(
+    className: 'DeleteBoardsIntent',
+    identifier: 'com.example.app.deleteBoards',
+    title: 'Delete Boards',
+    implementation: IntentImplementationType.dart,
+    schema: 'whiteboard.deleteBoard',
+    parameters: [
+      IntentParamInfo(
+        fieldName: 'entities',
+        dartType: 'List<String>',
+        title: 'Boards',
+        isOptional: false,
+        entityCollectionType: 'BoardEntity',
       ),
     ],
   );
@@ -306,12 +348,12 @@ void main(List<String> args) {
   // 27.3 SDK: a video-domain schema entity and an intent that takes it. Both
   // sit behind `canImport(AppIntents, _version: 301.2)` on top of the WWDC26
   // flag, so a 27.0–27.2 SDK compiles the stable form instead.
-  const movieEntity = EntityInfo(
+  final movieEntity = EntityInfo(
     className: 'MovieEntity',
     identifier: 'com.example.app.MovieEntity',
     title: 'Movie',
     pluralTitle: 'Movies',
-    schema: 'video.movie',
+    schema: exportable ? null : 'video.movie',
     properties: [
       EntityPropertyInfo(
         fieldName: 'id',
@@ -328,12 +370,12 @@ void main(List<String> args) {
 
   // A dual-id video entity with additive blocks: each names the 27.3-only
   // entity shape, so each has to sit behind the same gate as the entity.
-  const showEntity = EntityInfo(
+  final showEntity = EntityInfo(
     className: 'ShowEntity',
     identifier: 'com.example.app.ShowEntity',
     title: 'Show',
     pluralTitle: 'Shows',
-    schema: 'video.tvShow',
+    schema: exportable ? null : 'video.tvShow',
     syncable: true,
     relevantEntities: true,
     indexed: true,
@@ -358,22 +400,22 @@ void main(List<String> args) {
   );
 
   // A donatable video-schema intent: its donator builds the 27.3 struct.
-  const watchListIntent = IntentInfo(
+  final watchListIntent = IntentInfo(
     className: 'AddToWatchListIntent',
     identifier: 'com.example.app.addToWatchList',
     title: 'Add to Watch List',
     implementation: IntentImplementationType.dart,
-    schema: 'video.addToWatchList',
+    schema: exportable ? null : 'video.addToWatchList',
     donatable: true,
     parameters: [],
   );
 
-  const playIntent = IntentInfo(
+  final playIntent = IntentInfo(
     className: 'PlayMovieIntent',
     identifier: 'com.example.app.playMovie',
     title: 'Play Movie',
     implementation: IntentImplementationType.dart,
-    schema: 'video.playContent',
+    schema: exportable ? null : 'video.playContent',
     parameters: [
       IntentParamInfo(
         fieldName: 'movie',
@@ -589,29 +631,37 @@ void main(List<String> args) {
     ],
   );
 
+  final intents = [
+    renameBoardIntent,
+    deleteBoardsIntent,
+    dialogIntent,
+    nativeIntent,
+    playIntent,
+    lookupIntent,
+    watchListIntent,
+    visitIntent,
+    searchPlacesIntent,
+  ];
+  final entities = [
+    productEntity,
+    boardEntity,
+    storeEntity,
+    deviceEntity,
+    teamEntity,
+    movieEntity,
+    showEntity,
+    placeEntity,
+    guideEntity,
+  ];
+  if (exportable) {
+    final problems = checkAppSchemas(gen, intents: intents, entities: entities);
+    if (problems.isNotEmpty) throw StateError(problems.join('\n'));
+  }
+
   final swift = gen.generateAll(
     enums: const [tabEnum],
-    intents: [
-      sendIntent,
-      dialogIntent,
-      nativeIntent,
-      playIntent,
-      lookupIntent,
-      watchListIntent,
-      visitIntent,
-      searchPlacesIntent,
-    ],
-    entities: [
-      productEntity,
-      messageEntity,
-      storeEntity,
-      deviceEntity,
-      teamEntity,
-      movieEntity,
-      showEntity,
-      placeEntity,
-      guideEntity,
-    ],
+    intents: intents,
+    entities: entities,
     unions: [searchResult],
     // #149: the provider plus its registerParameterUpdater() extension.
     shortcuts: const [

@@ -168,11 +168,15 @@ class SwiftGenerator {
     StringBuffer buffer,
     IntentParamInfo param, {
     bool nativeRichTypes = false,
+    bool nativeCollections = false,
   }) {
     // File type parameters use IntentFile
     if (param.fileType != null) {
-      final isNullable = param.isOptional || param.dartType.endsWith('?');
-      final swiftType = isNullable ? 'IntentFile?' : 'IntentFile';
+      final swiftType = _swiftParameterType(
+        param,
+        nativeRichTypes: nativeRichTypes,
+        nativeCollections: nativeCollections,
+      );
       final paramParts = <String>['title: "${param.title}"'];
       if (param.description != null) {
         paramParts.add('description: "${param.description}"');
@@ -183,11 +187,11 @@ class SwiftGenerator {
       return;
     }
 
-    // Use entity type, enum type, or map Dart type to Swift type
-    final swiftType =
-        param.entityType ??
-        param.enumType ??
-        _swiftParameterType(param, nativeRichTypes: nativeRichTypes);
+    final swiftType = _swiftParameterType(
+      param,
+      nativeRichTypes: nativeRichTypes,
+      nativeCollections: nativeCollections,
+    );
 
     // Build @Parameter annotation
     final paramParts = <String>['title: "${param.title}"'];
@@ -198,13 +202,28 @@ class SwiftGenerator {
     buffer.writeln('${_indent}var ${param.fieldName}: $swiftType');
   }
 
+  /// The Swift type of a schema intent's [param] in the
+  /// `#if APP_INTENTS_WWDC26` branch.
+  String schemaParameterType(IntentParamInfo param) => _swiftParameterType(
+    param,
+    nativeRichTypes: experimental.isEnabled(ExperimentalFeature.richTypes),
+    nativeCollections: false,
+  );
+
   /// The Swift `@Parameter` type for [param], accounting for the rich-type
   /// fallbacks. See [_writeParameter] for the [nativeRichTypes] semantics.
   String _swiftParameterType(
     IntentParamInfo param, {
     required bool nativeRichTypes,
+    required bool nativeCollections,
   }) {
     final nullable = param.dartType.endsWith('?');
+    if (param.fileType != null) {
+      return param.isOptional || nullable ? 'IntentFile?' : 'IntentFile';
+    }
+    if (param.entityType ?? param.enumType case final type?) {
+      return nullable ? '$type?' : type;
+    }
     if (_isDurationParam(param)) {
       final base = nativeRichTypes ? 'Duration' : 'Measurement<UnitDuration>';
       return nullable ? '$base?' : base;
@@ -219,7 +238,9 @@ class SwiftGenerator {
       // Native EntityCollection<Entity> (iOS 27) vs. a plain [Entity] array
       // fallback. Both yield the same `[String]` identifier wire.
       final entity = param.entityCollectionType!;
-      final base = nativeRichTypes ? 'EntityCollection<$entity>' : '[$entity]';
+      final base = nativeCollections
+          ? 'EntityCollection<$entity>'
+          : '[$entity]';
       return nullable ? '$base?' : base;
     }
     if (_isUnionParam(param)) {
@@ -301,19 +322,13 @@ class SwiftGenerator {
       return '${param.fieldName}${isNullable ? '?' : ''}._dartValues';
     }
 
-    // Entity types: use .id
-    if (param.entityType != null) {
-      return '${param.fieldName}.id';
-    }
-
-    // Enum types: use .rawValue
-    if (param.enumType != null) {
-      return '${param.fieldName}.rawValue';
-    }
+    final isNullable = param.dartType.endsWith('?');
+    final reference = '${param.fieldName}${isNullable ? '?' : ''}';
+    if (param.entityType != null) return '$reference.id';
+    if (param.enumType != null) return '$reference.rawValue';
 
     final isDate =
         param.dartType == 'DateTime' || param.dartType == 'DateTime?';
-    final isNullable = param.dartType.endsWith('?');
 
     if (isDate) {
       if (isNullable) {
@@ -674,7 +689,9 @@ class SwiftGenerator {
       if (!_isEntityCollectionParam(param)) continue;
       final name = param.fieldName;
       final isNullable = param.isOptional || param.dartType.endsWith('?');
-      final access = nativeRichTypes ? '.identifiers' : '.map { \$0.id }';
+      final access = _usesNativeCollections(info, nativeRichTypes)
+          ? '.identifiers'
+          : '.map { \$0.id }';
       if (isNullable) {
         buffer.writeln('${indent2}let ${name}Ids: [String]? = $name?$access');
       } else {
@@ -1417,21 +1434,14 @@ class SwiftGenerator {
     final isNullable = param.dartType.endsWith('?');
     final isDate =
         param.dartType == 'DateTime' || param.dartType == 'DateTime?';
-    final isEntity = param.entityType != null;
-    final isEnum = param.enumType != null;
 
-    // Entity types: use .id for the URL value
-    if (isEntity) {
+    if (param.entityType != null || param.enumType != null) {
+      final name = param.fieldName;
+      final value = param.entityType != null ? 'id' : 'rawValue';
+      final append =
+          'queryItems.append(URLQueryItem(name: "$name", value: $name.$value))';
       buffer.writeln(
-        '$_indent${_indent}queryItems.append(URLQueryItem(name: "${param.fieldName}", value: ${param.fieldName}.id))',
-      );
-      return;
-    }
-
-    // Enum types: use .rawValue for the URL value
-    if (isEnum) {
-      buffer.writeln(
-        '$_indent${_indent}queryItems.append(URLQueryItem(name: "${param.fieldName}", value: ${param.fieldName}.rawValue))',
+        '$_indent$_indent${isNullable ? 'if let $name { $append }' : append}',
       );
       return;
     }
@@ -3824,6 +3834,11 @@ class SwiftGenerator {
       experimental.isEnabled(ExperimentalFeature.richTypes) &&
       _hasRichTypeParams(info);
 
+  /// Whether [info]'s entity lists are `EntityCollection`s. App Schemas take an
+  /// array: a `deleteBoard` with a collection does not compile.
+  bool _usesNativeCollections(IntentInfo info, bool nativeRichTypes) =>
+      nativeRichTypes && !_usesExperimentalSchema(info);
+
   /// Whether [info] should emit the experimental WWDC26 execution-control form.
   ///
   /// Requires both the opt-in `long-running` feature to be enabled and the
@@ -4017,7 +4032,12 @@ class SwiftGenerator {
     if (info.parameters.isEmpty) return;
     buffer.writeln();
     for (final param in info.parameters) {
-      _writeParameter(buffer, param, nativeRichTypes: nativeRichTypes);
+      _writeParameter(
+        buffer,
+        param,
+        nativeRichTypes: nativeRichTypes,
+        nativeCollections: _usesNativeCollections(info, nativeRichTypes),
+      );
     }
   }
 

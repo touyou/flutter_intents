@@ -5,6 +5,7 @@ import 'package:args/args.dart';
 import 'package:path/path.dart' as path;
 
 import 'package:app_intents_codegen/src/cli/analyze_sources.dart';
+import 'package:app_intents_codegen/src/schema/app_schema_check.dart';
 
 /// CLI tool for generating Swift code from @IntentSpec and @EntitySpec annotations.
 ///
@@ -227,8 +228,21 @@ Future<void> generateSwift({
     exit(0);
   }
 
-  // Generate Swift code
   final generator = SwiftGenerator(experimental: experimental);
+
+  if (experimental.isEnabled(ExperimentalFeature.appSchema)) {
+    final warnings = checkAppSchemas(
+      generator,
+      intents: analyzeResult.intents,
+      entities: analyzeResult.entities,
+      enums: analyzeResult.enums,
+    );
+    for (final warning in warnings) {
+      stderr.writeln('Warning: $warning');
+    }
+  }
+
+  // Generate Swift code
   final swiftCode = generator.generateAll(
     intents: analyzeResult.intents,
     entities: analyzeResult.entities,
