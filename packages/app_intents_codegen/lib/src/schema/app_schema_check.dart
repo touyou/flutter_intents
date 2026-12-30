@@ -153,11 +153,7 @@ class _DeclaredTypes {
       schema == null ? '$macro without a schema' : '$macro(schema: .$schema)';
 
   String of(IntentParamInfo param) => _generator
-      .parameterType(param)
-      .replaceAllMapped(
-        RegExp(r'EntityCollection<(\w+)>'),
-        (match) => '[${match[1]}]',
-      )
+      .schemaParameterType(param)
       .replaceAllMapped(
         RegExp(r'\w+'),
         (match) => match[0] == param.unionInfo?.className

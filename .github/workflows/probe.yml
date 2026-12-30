@@ -17,9 +17,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: ./probe/run.sh
-      - name: Compare tool forms
-        if: always()
-        run: cd probe/out && diff <(python3 -m json.tool t01*.json) <(python3 -m json.tool t02*.json) && echo SAME
       - name: Example app
         if: always()
         uses: subosito/flutter-action@v2
@@ -39,4 +36,5 @@ jobs:
           python3 -c "import json;d=json.load(open('build/ios/iphonesimulator/Runner.app/Metadata.appintents/extract.actionsdata'));print(list(d['actions']),list(d['entities']))"
       - name: Verify script
         if: always()
+        shell: bash
         run: scripts/verify_experimental_swift.sh 2>&1 | tail -30

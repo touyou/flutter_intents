@@ -455,6 +455,49 @@ struct RenameBoardIntent: AppIntent {
 }
 #endif
 
+#if APP_INTENTS_WWDC26
+@available(iOS 27.0, *)
+@AppIntent(schema: .whiteboard.deleteBoard)
+struct DeleteBoardsIntent: AppIntent {
+    static var title: LocalizedStringResource = "Delete Boards"
+
+    @Parameter(title: "Boards")
+    var entities: [BoardEntity]
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let entitiesIds: [String] = entities.map { $0.id }
+        let _ = try await FlutterBridge.shared.invoke(
+            intent: "com.example.app.deleteBoards",
+            params: [
+                "entities": entitiesIds
+            ]
+        )
+        return .result()
+    }
+}
+#else
+@available(iOS 17.0, *)
+struct DeleteBoardsIntent: AppIntent {
+    static var title: LocalizedStringResource = "Delete Boards"
+
+    @Parameter(title: "Boards")
+    var entities: [BoardEntity]
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let entitiesIds: [String] = entities.map { $0.id }
+        let _ = try await FlutterBridge.shared.invoke(
+            intent: "com.example.app.deleteBoards",
+            params: [
+                "entities": entitiesIds
+            ]
+        )
+        return .result()
+    }
+}
+#endif
+
 @available(iOS 17.0, *)
 struct AnnounceTaskIntentSnippetView: View {
     let snippetTitle: String
