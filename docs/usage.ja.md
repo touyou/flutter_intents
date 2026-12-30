@@ -1590,8 +1590,9 @@ Conditions**（Swift フラグ）に `APP_INTENTS_WWDC26` を追加します。�
   変わりません。[エンティティのカード](#エンティティのカード)を見てください。
 - `video` のエンティティ、説明文や認証の指定の付いたエンティティ（またはそれらを含む union）、generable
   エンティティを受け取る Intent は、一緒に 27.3 の分岐へ移ります。その App Shortcut は
-  `if #available(iOS 27.3, *)` で囲まれます。ほかの版でも同じです。`schema` 付きのエンティティや
-  enum なら iOS 27.0 から、`indexingKey` 付きのエンティティなら、フラグに関係なく iOS 18.4 からになります。
+  `if #available(iOS 27.3, *)` で囲まれます。同じように、`schema` 付きのエンティティや
+  enum を受け取る Intent は、`app-schema` を有効にすると iOS 27.0 からになります。`indexingKey` 付きの
+  エンティティを受け取る Intent は、実験的な生成を使うかどうかに関係なく iOS 18.4 からです。
 
 ### Siri AI: ツールと app skills
 

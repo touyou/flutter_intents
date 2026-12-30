@@ -503,16 +503,22 @@ struct DeleteBoardsIntent: AppIntent {
 struct ShowBoardIntent: AppIntent {
     static var title: LocalizedStringResource = "Show Board"
 
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground }
+
+    static var openAppWhenRun: Bool { true }
+
     @Parameter(title: "Board")
     var board: BoardEntity
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        let _ = try await FlutterBridge.shared.invoke(
-            intent: "com.example.app.showBoard",
-            params: [
-                "board": board.id
-            ]
+        var params: [String: Any] = [:]
+        params["board"] = board.id
+
+        AppIntentsPlugin.setPendingAction(
+            identifier: "com.example.app.showBoard",
+            params: params
         )
         return .result()
     }
@@ -522,16 +528,22 @@ struct ShowBoardIntent: AppIntent {
 struct ShowBoardIntent: AppIntent {
     static var title: LocalizedStringResource = "Show Board"
 
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground }
+
+    static var openAppWhenRun: Bool { true }
+
     @Parameter(title: "Board")
     var board: BoardEntity
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        let _ = try await FlutterBridge.shared.invoke(
-            intent: "com.example.app.showBoard",
-            params: [
-                "board": board.id
-            ]
+        var params: [String: Any] = [:]
+        params["board"] = board.id
+
+        AppIntentsPlugin.setPendingAction(
+            identifier: "com.example.app.showBoard",
+            params: params
         )
         return .result()
     }

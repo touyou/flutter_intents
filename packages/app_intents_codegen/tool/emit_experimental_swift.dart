@@ -313,6 +313,7 @@ void main(List<String> args) {
     identifier: 'com.example.app.showBoard',
     title: 'Show Board',
     implementation: IntentImplementationType.dart,
+    supportedModes: IntentModeType.foreground,
     parameters: [
       IntentParamInfo(
         fieldName: 'board',
