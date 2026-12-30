@@ -7,6 +7,7 @@
 - iOS (experimental): an intent with a `schema` takes a list of entities as an array, as App Schemas ask. With `rich-types` it was an `EntityCollection`, and a delete schema such as `whiteboard.deleteBoard` did not compile.
 - `@IntentSpec(tool: true)` works with a `schema` that only Shortcuts uses, such as `journal.createEntry`. Schemas that Siri calls itself are still a generation error (#200).
 - iOS (experimental, 27.3 SDK): `@EntitySpec(snippet:)` → a `SnippetRepresentableEntity` conformance behind the new `--experimental=entity-snippet` (#202). Row labels go into the String Catalog.
+- iOS (experimental, 27.3 SDK): `authenticationPolicy` on `@EntitySpec` and `@EntityProperty` behind the new `--experimental=authentication-policy` (#200). Output that cannot express the policy does not expose the property.
 - `@GenerableEntitySpec` classes as `@IntentParam` types (#200). Dart gets a `<class>FromMap` factory and the handler receives the class.
   - iOS (experimental, 27.3 SDK): `@AppEntity(.generable)` behind the new `--experimental=generable`. Every intent that takes one then needs iOS 27.3. Without the flag, a plain `TransientAppEntity`.
   - Android: an `@AppFunctionSerializable` data class with the property descriptions as KDoc.

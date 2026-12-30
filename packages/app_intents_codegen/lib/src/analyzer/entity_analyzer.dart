@@ -5,6 +5,8 @@ import 'package:source_gen/source_gen.dart';
 
 import '../generator/placeholders.dart';
 import '../models/entity_info.dart';
+import '../models/intent_info.dart';
+import 'authentication_parser.dart';
 import 'snippet_parser.dart';
 
 /// Type checker for EntitySpec annotation.
@@ -136,6 +138,8 @@ class EntityAnalyzer {
     final properties = _extractProperties(element);
     _validateExport(element, exportAs, properties);
     _validateStableId(element, syncable: syncable, properties: properties);
+    final authenticationPolicy = _parsePolicy(annotation);
+    _validateAuthentication(element, properties, authenticationPolicy);
     if (suggestedLimit != null && suggestedLimit <= 0) {
       throw InvalidGenerationSourceError(
         '@EntitySpec(suggestedLimit: $suggestedLimit) on `${element.name}` must '
@@ -173,6 +177,7 @@ class EntityAnalyzer {
       syncable: syncable,
       relevantEntities: relevantEntities,
       suggestedLimit: suggestedLimit,
+      authenticationPolicy: authenticationPolicy,
       snippet: parseSnippet(annotation.getField('snippet'), element),
     );
     _validateSnippet(element, info);
@@ -189,8 +194,8 @@ class EntityAnalyzer {
           '@EntitySpec(snippet:) on `${element.name}` uses "{$name}", which is '
           'not a field the card can show. Usable: '
           '${names.isEmpty ? '(none)' : names.join(', ')}. A field needs '
-          '@EntityTitle, @EntitySubtitle or @EntityProperty, and the type '
-          'String, int, double or DateTime.',
+          '@EntityTitle, @EntitySubtitle or @EntityProperty without an '
+          'authenticationPolicy, and the type String, int, double or DateTime.',
           element: element,
         );
       }
@@ -235,6 +240,48 @@ class EntityAnalyzer {
         '@EntityStableId, which must be a non-nullable String (it becomes the '
         'stable half of SyncableEntityIdentifier<String, String>) but is '
         '`${field.dartType}`.',
+        element: element,
+      );
+    }
+  }
+
+  /// `alwaysAllowed` is the default and cannot weaken an entity's policy, so it
+  /// counts as none.
+  IntentAuthenticationType? _parsePolicy(DartObject annotation) {
+    final policy = parseAuthenticationPolicy(
+      annotation.getField('authenticationPolicy'),
+    );
+    return policy == IntentAuthenticationType.alwaysAllowed ? null : policy;
+  }
+
+  /// Rejects a policy on a field that also reaches the system some other way,
+  /// where nothing would check it. An entity's own [policy] leaves out what
+  /// identifies the entity, which is documented as always shown.
+  void _validateAuthentication(
+    ClassElement element,
+    List<EntityPropertyInfo> properties,
+    IntentAuthenticationType? policy,
+  ) {
+    for (final property in properties) {
+      final identifies = property.role != EntityPropertyRole.none;
+      final isProtected =
+          property.authenticationPolicy != null ||
+          policy != null && property.exposeAsProperty && !identifies;
+      if (!isProtected) continue;
+      final path = switch (property) {
+        _ when identifies => 'part of what identifies the entity',
+        EntityPropertyInfo(isStableId: true) =>
+          "part of the entity's identifier",
+        EntityPropertyInfo(exportRole: _?) => 'exported to other apps',
+        EntityPropertyInfo(indexingKey: _?) => 'copied to the Spotlight index',
+        _ => null,
+      };
+      if (path == null) continue;
+      throw InvalidGenerationSourceError(
+        'An authenticationPolicy cannot protect '
+        '`${element.name}.${property.fieldName}`: the field is also $path, '
+        'which asks for no authentication. Put the private value in a field of '
+        'its own.',
         element: element,
       );
     }
@@ -417,6 +464,9 @@ class EntityAnalyzer {
               ?.getField('description')
               ?.toStringValue(),
           indexingKey: propAnnotation?.getField('indexingKey')?.toStringValue(),
+          authenticationPolicy: propAnnotation == null
+              ? null
+              : _parsePolicy(propAnnotation),
           exportRole: exportRole,
           isStableId: isStableId,
         ),

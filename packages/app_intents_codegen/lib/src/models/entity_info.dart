@@ -1,3 +1,4 @@
+import 'intent_info.dart';
 import 'snippet_info.dart';
 
 /// Represents analyzed information about an entity specification.
@@ -86,13 +87,16 @@ class EntityInfo {
   final bool relevantEntities;
 
   /// The properties an `@EntitySpec(snippet:)` placeholder can name: stored in
-  /// the Swift struct and readable as text.
+  /// the Swift struct, readable as text and free to read without
+  /// authentication.
   Iterable<EntityPropertyInfo> get snippetProperties => properties.where(
     (p) =>
         p.role != EntityPropertyRole.id &&
         (p.role == EntityPropertyRole.title ||
             p.role == EntityPropertyRole.subtitle ||
-            p.exposeAsProperty) &&
+            p.exposeAsProperty &&
+                p.authenticationPolicy == null &&
+                authenticationPolicy == null) &&
         const {
           'String',
           'int',
@@ -106,6 +110,10 @@ class EntityInfo {
   /// the full list through a separate `completeEntities()` helper instead of
   /// going through `suggestedEntities()`.
   final int? suggestedLimit;
+
+  /// The minimum authentication for reading any exposed property (27.3 SDK).
+  /// Null when nothing is required.
+  final IntentAuthenticationType? authenticationPolicy;
 
   /// The card shown for one entity (27.3 SDK). When set and the
   /// `entity-snippet` feature is enabled, the Swift output adds a
@@ -133,6 +141,7 @@ class EntityInfo {
     this.syncable = false,
     this.relevantEntities = false,
     this.suggestedLimit,
+    this.authenticationPolicy,
     this.snippet,
   });
 
@@ -169,6 +178,15 @@ class EntityInfo {
   bool get hasPropertyDescriptions => properties.any(
     (p) => p.exposeAsProperty && p.propertyDescription != null,
   );
+
+  /// Whether reading the entity needs authentication anywhere (27.3 SDK).
+  bool get hasAuthenticationPolicies =>
+      authenticationPolicy != null || properties.any(requiresAuthentication);
+
+  /// Whether the system may read [property] only after authentication.
+  bool requiresAuthentication(EntityPropertyInfo property) =>
+      property.exposeAsProperty &&
+      (authenticationPolicy ?? property.authenticationPolicy) != null;
 
   /// Whether any exposed property uses semantic `indexingKey` (iOS 18.4+).
   bool get hasIndexingKeys =>
@@ -210,6 +228,7 @@ class EntityInfo {
         syncable == other.syncable &&
         relevantEntities == other.relevantEntities &&
         suggestedLimit == other.suggestedLimit &&
+        authenticationPolicy == other.authenticationPolicy &&
         snippet == other.snippet &&
         _listEquals(properties, other.properties);
   }
@@ -235,7 +254,7 @@ class EntityInfo {
     syncable,
     relevantEntities,
     suggestedLimit,
-    Object.hashAll([...properties, snippet]),
+    Object.hashAll([...properties, authenticationPolicy, snippet]),
   );
 
   @override
@@ -248,6 +267,7 @@ class EntityInfo {
       'valueQuery: $valueQuery, exportAs: $exportAs, importable: $importable, '
       'syncable: $syncable, '
       'relevantEntities: $relevantEntities, suggestedLimit: $suggestedLimit, '
+      'authenticationPolicy: $authenticationPolicy, '
       'snippet: $snippet, '
       'properties: $properties)';
 }
@@ -278,6 +298,10 @@ class EntityPropertyInfo {
   /// `@Property(indexingKey:)` semantic indexing (iOS 18.4+).
   final String? indexingKey;
 
+  /// The authentication for reading this property (27.3 SDK). Null when it adds
+  /// nothing to the entity's.
+  final IntentAuthenticationType? authenticationPolicy;
+
   /// Experimental (WWDC26 #54 / #128): the part this field plays when the
   /// entity is exported as a system structured type (`@EntityExportField`).
   final EntityExportRoleKind? exportRole;
@@ -295,6 +319,7 @@ class EntityPropertyInfo {
     this.propertyTitle,
     this.propertyDescription,
     this.indexingKey,
+    this.authenticationPolicy,
     this.exportRole,
     this.isStableId = false,
   });
@@ -310,6 +335,7 @@ class EntityPropertyInfo {
         propertyTitle == other.propertyTitle &&
         propertyDescription == other.propertyDescription &&
         indexingKey == other.indexingKey &&
+        authenticationPolicy == other.authenticationPolicy &&
         exportRole == other.exportRole &&
         isStableId == other.isStableId;
   }
@@ -323,6 +349,7 @@ class EntityPropertyInfo {
     propertyTitle,
     propertyDescription,
     indexingKey,
+    authenticationPolicy,
     exportRole,
     isStableId,
   );
@@ -332,7 +359,8 @@ class EntityPropertyInfo {
       'EntityPropertyInfo(fieldName: $fieldName, dartType: $dartType, role: $role, '
       'exposeAsProperty: $exposeAsProperty, propertyTitle: $propertyTitle, '
       'propertyDescription: $propertyDescription, '
-      'indexingKey: $indexingKey, exportRole: $exportRole, '
+      'indexingKey: $indexingKey, '
+      'authenticationPolicy: $authenticationPolicy, exportRole: $exportRole, '
       'isStableId: $isStableId)';
 }
 

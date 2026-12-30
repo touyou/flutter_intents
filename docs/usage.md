@@ -1575,7 +1575,7 @@ can also toggle it from build settings. Existing stable output is unchanged.
 # Master switch + select features (comma-separated). Master OFF → nothing emitted.
 dart run app_intents_codegen:generate_swift \
   --experimental-wwdc26 \
-  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable,entity-snippet
+  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable,authentication-policy,entity-snippet
 ```
 
 To actually compile the emitted WWDC26 form, add `APP_INTENTS_WWDC26` to your
@@ -1595,6 +1595,7 @@ enables experimental codegen but hasn't set the flag still builds.
 | `tool` | `ToolIntent` conformance for `@IntentSpec(tool: true)` — the intent becomes a tool Siri can call (27.3 SDK, #200) |
 | `property-description` | `@Property(title:description:)` for `@EntityProperty(description:)` — moves that entity to iOS 27.3 (27.3 SDK, #200) |
 | `generable` | `@AppEntity(.generable)` for `@GenerableEntitySpec` — a value Siri fills in from the request (27.3 SDK, #200) |
+| `authentication-policy` | `authenticationPolicy` for `@EntitySpec` and `@EntityProperty` — moves that entity to iOS 27.3 (27.3 SDK, #200) |
 | `entity-snippet` | `SnippetRepresentableEntity` for `@EntitySpec(snippet:)` — the card Siri shows for one entity (27.3 SDK, #202) |
 
 #### Features that need the 27.3 SDK
@@ -1617,14 +1618,16 @@ to set.
   [Siri AI: tools and app skills](#siri-ai-tools-and-app-skills).
 - `@EntityProperty(description:)` moves its entity to iOS 27.3. See
   [Describing entity properties](#describing-entity-properties).
+- `authenticationPolicy` on an entity or a property moves the entity to iOS 27.3
+  as well. See [Protecting entity properties](#protecting-entity-properties).
 - `@GenerableEntitySpec` becomes `@AppEntity(.generable)` on iOS, macOS and
   visionOS 27.3, and a plain `TransientAppEntity` elsewhere. See
   [Values Siri fills in](#values-siri-fills-in).
 - `@EntitySpec(snippet:)` adds a conformance on 27.3 and leaves the entity as it
   is. See [Cards for entities](#cards-for-entities).
-- An intent that takes a `video` entity, one with property descriptions (or a
-  union with one) or a generable one moves to the 27.3 branch with it, so it never names a type
-  newer than itself. Its App Shortcut goes behind `if #available(iOS 27.3, *)`.
+- An intent that takes a `video` entity, one with property descriptions or an
+  `authenticationPolicy` (or a union with one), or a generable one moves to the
+  27.3 branch with it, so it never names a type newer than itself. Its App Shortcut goes behind `if #available(iOS 27.3, *)`.
 
 ### Siri AI: tools and app skills
 
@@ -1693,6 +1696,35 @@ older systems still need. Why it works this way:
 
 On Android, a description on an `@EntityId`, `@EntityTitle` or `@EntitySubtitle`
 field replaces the generated KDoc text, with no flag.
+
+#### Protecting entity properties
+
+From iOS 27.3 a property can ask for authentication before the system reads it:
+
+```dart
+@EntityProperty(
+  title: 'Balance',
+  authenticationPolicy: IntentAuthentication.requiresAuthentication,
+)
+final double balance;
+```
+
+`@EntitySpec(authenticationPolicy:)` sets the least that every `@EntityProperty`
+of the entity asks for; a property can ask for more.
+
+- A build that lacks any one of `--experimental=authentication-policy`, the
+  `APP_INTENTS_WWDC26` flag and the 27.3 SDK cannot ask for authentication, so it
+  leaves the property out of what the system sees. The value never appears
+  without the check.
+- The id, title, subtitle and image identify the entity and are always there.
+  Keep private values out of them.
+- A policy on one of those is a generation error, and so is protecting a field
+  that has an `indexingKey`, `@EntityExportField` or `@EntityStableId`: Spotlight,
+  other apps and the identifier hold the value without any check.
+- The policy covers what the system reads from the entity. For what an intent
+  returns, set `@IntentSpec(authenticationPolicy:)` too.
+- Like a description, a policy moves the entity, and every intent that takes it,
+  to iOS 27.3 in the builds that have it.
 
 #### Values Siri fills in
 

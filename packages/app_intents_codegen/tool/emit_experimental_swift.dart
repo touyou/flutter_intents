@@ -485,6 +485,7 @@ void main(List<String> args) {
     identifier: 'com.example.app.PlaceEntity',
     title: 'Place',
     pluralTitle: 'Places',
+    authenticationPolicy: IntentAuthenticationType.requiresAuthentication,
     enumerable: true,
     indexed: true,
     properties: [
@@ -518,11 +519,7 @@ void main(List<String> args) {
     title: 'Guide',
     pluralTitle: 'Guides',
     // #202: an entity card, on an entity that itself moves to 27.3.
-    snippet: SnippetInfo(
-      title: '{name}',
-      subtitle: '{text}',
-      systemImageName: 'book',
-    ),
+    snippet: SnippetInfo(title: '{name}', systemImageName: 'book'),
     properties: [
       EntityPropertyInfo(
         fieldName: 'id',
@@ -541,6 +538,15 @@ void main(List<String> args) {
         exposeAsProperty: true,
         propertyDescription: 'The full text of the guide',
         indexingKey: 'contentDescription',
+      ),
+      EntityPropertyInfo(
+        fieldName: 'notes',
+        dartType: 'String?',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Notes',
+        authenticationPolicy:
+            IntentAuthenticationType.requiresLocalDeviceAuthentication,
       ),
     ],
   );

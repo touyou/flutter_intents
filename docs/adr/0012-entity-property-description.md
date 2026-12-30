@@ -75,7 +75,26 @@ Intent・App Shortcut は出てこない。App Schema（#49）を採用したと
 
 - **`visibility: .internal`**: 要らない。`@EntityProperty` を付けていないフィールドは、もともと
   システムに見えない
-- **`authenticationPolicy:`（プロパティ単位）と `AppEntity.authenticationPolicy`**: 別に扱う。
-  古い分岐で認証の指定だけが黙って外れると、守るはずの値がそのまま見えてしまう。入れるなら、
-  指定を出せない分岐ではそのフィールドを `@Property` にしない、という形にする
+- **`authenticationPolicy:`（プロパティ単位）と `AppEntity.authenticationPolicy`**: 下の追補で対応
 - `@ComputedProperty` / `@DeferredProperty`: codegen がまだ生成していない
+
+## 追補（2026-12-30）: 認証の指定
+
+`@EntityProperty(authenticationPolicy:)` と `@EntitySpec(authenticationPolicy:)` を、
+`authentication-policy` フラグの後ろに足した。27.3 の分岐に移る範囲は説明文と同じ。
+
+**決まり**: 指定を出せないところでは、その値をシステムに見せない。
+
+- 指定を出せない分岐（`#else` と、フラグを付けない生成）では、そのフィールドを `@Property` に
+  しない。値はエンティティの中に残るが、システムからは見えない
+- id・タイトル・サブタイトル・画像に付けたら生成時のエラーにする。`@EntityExportField` /
+  `@EntityStableId` / `indexingKey` のフィールドも、エンティティの指定で守る場合を含めて
+  エラーにする。どれも認証を求めずに値が渡る経路があり、指定が効かないため。Apple の説明でも、
+  プロパティの指定が効くのは Siri の応答だけ（[Bringing custom actions and content to
+  Siri](https://developer.apple.com/documentation/appintents/bringing-custom-actions-and-content-to-siri)、
+  2026-12-30 確認）
+- `schema:` のマクロは格納プロパティを自分で公開する。`schema:` のある形だけを有効にして
+  `authentication-policy` を付けない生成は、指定が黙って消えるのでエラーにする
+- エンティティの指定は各プロパティの最低限で、弱い指定は引き上げられる（Apple の
+  [authenticationPolicy](https://developer.apple.com/documentation/appintents/appentity/authenticationpolicy)、
+  2026-12-30 確認）。`alwaysAllowed` は既定値なので、指定なしと同じに扱う

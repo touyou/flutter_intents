@@ -24,13 +24,15 @@ Past entries are a record: the current rules live in `CLAUDE.md` (agent guide),
 - **Cards for entities (#202, ADR 0007 addendum, 2026-12-30)**
   - `@EntitySpec(snippet:)` → `extension <Entity>: SnippetRepresentableEntity` with a `CardSnippet`, behind `entity-snippet`. It reuses the intent card's template and view writer; placeholders name the entity's fields.
   - `DeleteIntent.Target` and `EntityCollectionSearchCriteria` need no change, because codegen emits neither `DeleteIntent` nor a search-criteria parameter.
+- **Siri AI, part 5: authentication for entity properties (#200, ADR 0012 addendum, 2026-12-30)**
+  - `authenticationPolicy` on `@EntitySpec` / `@EntityProperty` behind `authentication-policy`, gated like property descriptions. Where the policy cannot be written, the property is a plain `var` instead of a `@Property`.
 - **Siri AI, part 3: generable entities (#200, 2026-12-28)**
   - `@GenerableEntitySpec` on a plain class → `@AppEntity(.generable)` on a `TransientAppEntity` behind `generable`, with the plain `TransientAppEntity` (iOS 16+) as the `#else`. It reaches the generators through the intent parameter that takes it (`IntentParamInfo.generableInfo`, like a union), so a class no intent uses is not emitted in Swift or Kotlin.
   - `video` is missing on macOS and watchOS, `.generable` on watchOS and tvOS, so one intent can need both. The 27.3 gate is now a set of excluded platforms merged over everything the declaration names (`_mergeExclusions`).
   - Not supported: `@EntitySpec` properties.
 - **Siri AI, part 2: entity property descriptions (#200, ADR 0012, 2026-12-28)**
   - `@EntityProperty(description:)` → `@Property(title:description:)` behind `property-description`. The 27.3 gate used to be decided from the schema string alone; it is now decided per entity (`_entityExclusions`), and intents, unions and App Shortcuts ask the entities they name.
-  - Not supported on purpose: `visibility: .internal` (an unannotated field is already invisible to the system). Left for later: `authenticationPolicy:` on properties and entities, because a branch that cannot express it must not expose the field.
+  - Not supported on purpose: `visibility: .internal` (an unannotated field is already invisible to the system). `authenticationPolicy:` came in part 5.
 - **Siri AI, part 1: search keywords and app skills (#200, 2026-12-28)**
   - `@IntentSpec(searchKeywords:)` → `IntentDescription(_:searchKeywords:)`. iOS 16+, so it is emitted in the stable form.
   - App skills are documented in `docs/usage.md` ("App skills"), with no CLI. Xcode 27.3 has a Skills Bundle template that adds the bundle to Copy Bundle Resources, and it validates the frontmatter at build time, so a validator here would only repeat Xcode's rules and go stale when Apple changes them.

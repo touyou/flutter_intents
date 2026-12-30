@@ -25,6 +25,10 @@ void main() {
         ExperimentalFeature.generable,
       );
       expect(
+        ExperimentalFeature.fromFlag('authentication-policy'),
+        ExperimentalFeature.authenticationPolicy,
+      );
+      expect(
         ExperimentalFeature.fromFlag('entity-snippet'),
         ExperimentalFeature.entitySnippet,
       );

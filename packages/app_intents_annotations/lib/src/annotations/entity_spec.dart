@@ -1,5 +1,6 @@
 import 'entity_export.dart';
 import 'entity_ownership.dart';
+import 'intent_authentication.dart';
 import 'snippet_template.dart';
 
 /// Annotation to specify an entity with its metadata.
@@ -196,6 +197,15 @@ class EntitySpec {
   /// Must be positive. `null` (the default) returns every entity.
   final int? suggestedLimit;
 
+  /// **Experimental (27.3 SDK).** The least a person has to do before the system
+  /// may read any `@EntityProperty` of this entity. A property can ask for more
+  /// with its own [EntityProperty.authenticationPolicy], which also says what
+  /// happens in a build that cannot express it.
+  ///
+  /// The id, title, subtitle and image identify the entity and are always
+  /// there, so keep anything private out of them.
+  final IntentAuthentication? authenticationPolicy;
+
   /// **Experimental (27.3 SDK).** The card Siri shows for one entity, in place
   /// of its title, subtitle and image.
   ///
@@ -236,6 +246,7 @@ class EntitySpec {
     this.syncable = false,
     this.relevantEntities = false,
     this.suggestedLimit,
+    this.authenticationPolicy,
     this.snippet,
   });
 }

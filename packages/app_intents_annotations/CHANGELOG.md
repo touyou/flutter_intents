@@ -2,6 +2,7 @@
 
 - `AppSchemaDomain` gained `files` and `presentation`.
 - `@EntitySpec(snippet:)`: the card Siri shows for an entity (27.3 SDK, experimental, #202).
+- `authenticationPolicy` on `@EntitySpec` and `@EntityProperty`: what a person has to do before the system may read a property (27.3 SDK, experimental, #200).
 - `@GenerableEntitySpec`: a class Siri fills in from what a person says, as an intent parameter (27.3 SDK, experimental, #200).
 - `@EntityProperty(description:)`: what a property holds, for Siri AI (27.3 SDK, experimental, #200).
 - `@IntentSpec(searchKeywords:)`: extra words the Shortcuts editor (and Siri, for tools) can match the intent by (#200).
