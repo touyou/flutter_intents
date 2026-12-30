@@ -318,11 +318,11 @@ class KotlinGenerator {
       final optionalTag = param.isOptional ? ' (optional)' : '';
       if (param.description != null) {
         buffer.writeln(
-          '$prefix * @param ${param.fieldName} ${param.description}$optionalTag',
+          '$prefix * @param ${param.fieldName} ${_kdocText(param.description!)}$optionalTag',
         );
       } else {
         buffer.writeln(
-          '$prefix * @param ${param.fieldName} ${param.title}$optionalTag',
+          '$prefix * @param ${param.fieldName} ${_kdocText(param.title)}$optionalTag',
         );
       }
     }
@@ -409,43 +409,72 @@ class KotlinGenerator {
           '"mimeType" to java.net.URLConnection.guessContentTypeFromName($f), '
           '"filename" to java.io.File($f).name)';
     }
-    if (param.generableInfo case final generable?) {
-      final entries = generable.properties
-          .map((p) => '"${p.fieldName}" to ${param.fieldName}.${p.fieldName}')
-          .join(', ');
-      return 'mapOf($entries)';
+    if (param.generableInfo != null) {
+      return '${param.fieldName}.toDartValues()';
     }
     return param.fieldName;
   }
 
   /// Generates the `@AppFunctionSerializable` class an agent fills in for a
-  /// `@GenerableEntitySpec` parameter.
+  /// `@GenerableEntitySpec` parameter, and its conversion to what Dart reads.
   void _generateGenerable(StringBuffer buffer, GenerableInfo info) {
     buffer.writeln('/**');
     buffer.writeln(_formatKdocLines(info.title, ''));
-    buffer.writeln(' *');
+    buffer.writeln(' */');
+    buffer.writeln('@AppFunctionSerializable(isDescribedByKDoc = true)');
+    buffer.writeln('data class ${info.className}(');
     for (final p in info.properties) {
       final cases = p.enumCases;
       final description = [
         p.description.replaceAll('\n', ' '),
         if (cases != null) '(one of: ${cases.join(', ')})',
       ].join(' ');
-      buffer.writeln(' * @param ${p.fieldName} $description');
+      final type = _generableKotlinType(p);
+      buffer.writeln('$_indent/** ${_kdocText(description)} */');
+      buffer.writeln(
+        '${_indent}val ${p.fieldName}: ${p.isNullable ? '$type? = null' : type},',
+      );
     }
-    buffer.writeln(' */');
-    buffer.writeln('@AppFunctionSerializable(isDescribedByKDoc = true)');
-    buffer.writeln('data class ${info.className}(');
+    buffer.writeln(')');
+    buffer.writeln();
+    buffer.writeln(
+      'private fun ${info.className}.toDartValues(): Map<String, Any?> = mapOf(',
+    );
     for (final p in info.properties) {
-      // An enum travels as its case name, like the wire format Dart reads.
-      final base = p.enumCases != null
-          ? 'String'
-          : dartTypeToKotlinType(p.baseType);
-      final type = p.isNullable ? '$base? = null' : base;
-      final comma = p == info.properties.last ? '' : ',';
-      buffer.writeln('${_indent}val ${p.fieldName}: $type$comma');
+      buffer.writeln('$_indent"${p.fieldName}" to ${_generableWireValue(p)},');
     }
     buffer.write(')');
   }
+
+  /// KSP takes a `List` only of objects; numbers and booleans have their array
+  /// type instead.
+  String _generableKotlinType(GenerablePropertyInfo property) {
+    // An enum travels as its case name, like the wire format Dart reads.
+    final element = property.enumCases != null
+        ? 'String'
+        : dartTypeToKotlinType(property.elementType);
+    if (!property.isList) return element;
+    return _primitiveArrays[element] ?? 'List<$element>';
+  }
+
+  String _generableWireValue(GenerablePropertyInfo property) {
+    final ref = '${property.fieldName}${property.isNullable ? '?' : ''}';
+    if (property.generable != null) {
+      return property.isList
+          ? '$ref.map { it.toDartValues() }'
+          : '$ref.toDartValues()';
+    }
+    final isArray = _primitiveArrays.containsValue(
+      _generableKotlinType(property),
+    );
+    return isArray ? '$ref.toList()' : property.fieldName;
+  }
+
+  static const _primitiveArrays = {
+    'Int': 'IntArray',
+    'Double': 'DoubleArray',
+    'Boolean': 'BooleanArray',
+  };
 
   /// Generates a @AppFunctionSerializable data class body.
   void _generateEntityBody(StringBuffer buffer, EntityInfo info) {
@@ -495,7 +524,7 @@ class KotlinGenerator {
   /// The property's own description, or one derived from its role.
   String _propertyDescription(EntityPropertyInfo prop) {
     if (prop.propertyDescription case final description?) {
-      return description.replaceAll('\n', ' ');
+      return _kdocText(description.replaceAll('\n', ' '));
     }
     switch (prop.role) {
       case EntityPropertyRole.id:
@@ -517,7 +546,7 @@ class KotlinGenerator {
   void _generateEnumBody(StringBuffer buffer, EnumInfo info) {
     // KDoc comment
     buffer.writeln('/**');
-    buffer.writeln(' * ${info.title}');
+    buffer.writeln(' * ${_kdocText(info.title)}');
     buffer.writeln(' */');
 
     buffer.writeln('enum class ${info.className}(val value: String) {');
@@ -526,7 +555,7 @@ class KotlinGenerator {
       final c = info.cases[i];
       final separator = i < info.cases.length - 1 ? ',' : ';';
       final kotlinName = _toUpperSnakeCase(c.name);
-      buffer.writeln('$_indent/** ${c.displayTitle} */');
+      buffer.writeln('$_indent/** ${_kdocText(c.displayTitle)} */');
       buffer.writeln('$_indent$kotlinName("${c.name}")$separator');
     }
     buffer.writeln();
@@ -856,6 +885,13 @@ class KotlinGenerator {
 
   /// Formats text for KDoc comments, handling multiline descriptions.
   String _formatKdocLines(String text, String prefix) {
-    return text.split('\n').map((line) => '$prefix * $line').join('\n');
+    return _kdocText(
+      text,
+    ).split('\n').map((line) => '$prefix * $line').join('\n');
   }
+
+  /// Keeps `/*` and `*/` in [text], such as in `image/*`, from opening or
+  /// closing a comment. Kotlin comments nest.
+  String _kdocText(String text) =>
+      text.replaceAll('/*', '/ *').replaceAll('*/', '* /');
 }

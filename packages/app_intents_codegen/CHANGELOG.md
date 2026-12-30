@@ -1,9 +1,15 @@
 ## Unreleased
 
+- iOS: a `DateTime` `@EntityProperty` is read from the entity's map. It used to be the time of the query, or `nil` when nullable, whatever the app sent. Write it with `toIso8601String()`, as `toJson` methods usually do. Donated intents (`donatable: true`) lost their `DateTime` parameters for the same reason and keep them now. Regenerate your Swift; it needs the `AppIntentsBridge` from the same release.
+- iOS: `registerOnscreenEntities()` is generated whenever there are entities, for `AppIntents().setOnscreenEntity` and `OnscreenEntityRegion` (#56). It needs the `app_intents` from the same release, and every file with entities now imports `app_intents`, so it compiles only in targets that link Flutter.
+- `generate_swift` warns when a `schema:` declaration lacks something its App Schema asks for, naming the property or parameter. Such a build used to fail only at its last step, the App Intents metadata export (#246).
+- iOS: a nullable intent parameter with an `entityType` or `enumType` is optional in the generated Swift too. It was emitted as required, so the system always asked for it. Regenerate your Swift.
+- iOS (experimental): an intent with a `schema` takes a list of entities as an array, as App Schemas ask. With `rich-types` it was an `EntityCollection`, and a delete schema such as `whiteboard.deleteBoard` did not compile.
 - `@IntentSpec(tool: true)` works with a `schema` that only Shortcuts uses, such as `journal.createEntry`. Schemas that Siri calls itself are still a generation error (#200).
 - `@GenerableEntitySpec` classes as `@IntentParam` types (#200). Dart gets a `<class>FromMap` factory and the handler receives the class.
   - iOS (experimental, 27.3 SDK): `@AppEntity(.generable)` behind the new `--experimental=generable`. Every intent that takes one then needs iOS 27.3. Without the flag, a plain `TransientAppEntity`.
   - Android: an `@AppFunctionSerializable` data class with the property descriptions as KDoc.
+  - A property can be another `@GenerableEntitySpec` class, or a `List` of any supported type.
 - iOS (experimental, 27.3 SDK): `@EntityProperty(description:)` → `@Property(title:description:)` behind the new `--experimental=property-description`. The entity, and any intent and App Shortcut that takes it, then needs iOS 27.3 (#200, ADR 0012). On Android the description becomes the KDoc text of an id / title / subtitle field.
 - iOS: an App Shortcut for an intent that takes a 27.3-only type (such as a `video` schema entity) is now emitted behind `if #available(iOS 27.3, *)`. The provider stays at iOS 17.0, so it did not compile before. `AppShortcutsBuilder` accepts `if #available` only from iOS 17.4, so the generated file brings its own builder for that case.
 - `--xcstrings` also collects `@EntityProperty` titles and descriptions.
