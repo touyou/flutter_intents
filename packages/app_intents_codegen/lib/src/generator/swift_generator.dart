@@ -32,6 +32,11 @@ class AppShortcutInfo {
   });
 }
 
+typedef _IntentForms = ({
+  ({String condition, String availability})? wwdc,
+  String stable,
+});
+
 /// Generates Swift code for iOS AppIntents from analyzed Dart specifications.
 ///
 /// This generator produces Swift code that can be used in iOS 17+ applications
@@ -94,8 +99,8 @@ class SwiftGenerator {
   /// - `@Parameter` properties for each intent parameter
   /// - A `perform()` method that calls FlutterBridge or opens a URL
   ///
-  /// Pass the [entities] and [enums] its parameters name, so an intent taking
-  /// a 27.3-SDK schema type is gated like the type.
+  /// Pass the [entities] and [enums] its parameters name, so the intent is as
+  /// new as they are.
   String generateIntent(
     IntentInfo info, {
     List<EntityInfo> entities = const [],
@@ -452,7 +457,9 @@ class SwiftGenerator {
   /// Whether `perform()` goes through `FlutterBridge` (needs
   /// `import AppIntentsBridge`).
   bool _usesBridge(IntentInfo info) =>
-      info.urlScheme == null && !_needsCacheImport(info);
+      info.urlScheme == null && !_needsCacheImport(info) ||
+      _isLongRunning(info) ||
+      _isCancellable(info);
 
   /// Whether the host app implements the intent in Swift.
   bool _isSwiftImplemented(IntentInfo info) =>
@@ -974,7 +981,7 @@ class SwiftGenerator {
   /// a build that could never have reported progress anyway.
   bool _needsExecutionScope(IntentInfo info, {required bool experimental}) {
     if (info.parameters.any((p) => p.requestValue)) return true;
-    return experimental && (info.longRunning || info.cancellable);
+    return experimental && (_isLongRunning(info) || _isCancellable(info));
   }
 
   /// Writes the execution-scope setup: an id, the sinks the bridge routes to,
@@ -1277,7 +1284,7 @@ class SwiftGenerator {
     IntentInfo info,
     bool nativeRichTypes,
   ) {
-    if (!info.longRunning && !info.cancellable) {
+    if (!_isLongRunning(info) && !_isCancellable(info)) {
       _writePerformMethod(buffer, info, nativeRichTypes: nativeRichTypes);
       return;
     }
@@ -1297,7 +1304,7 @@ class SwiftGenerator {
     // id is in scope for both the invoke inside it and the onCancel handler.
     final withScope = _needsExecutionScope(info, experimental: true);
     if (withScope) {
-      _writeExecutionScope(buffer, info, withProgress: info.longRunning);
+      _writeExecutionScope(buffer, info, withProgress: _isLongRunning(info));
     }
 
     // Long-running work uses performBackgroundTask; cancellable-only work uses
@@ -1305,7 +1312,7 @@ class SwiftGenerator {
     // When the intent is both long-running and cancellable, the combined
     // performBackgroundTask(operation:onCancel:) overload (which requires
     // CancellableIntent conformance) is used.
-    final wrapper = info.longRunning
+    final wrapper = _isLongRunning(info)
         ? 'performBackgroundTask'
         : 'withIntentCancellationHandler';
 
@@ -1327,7 +1334,7 @@ class SwiftGenerator {
       writeResultLocals: false,
       withExecutionId: withScope,
     );
-    if (info.cancellable) {
+    if (_isCancellable(info)) {
       buffer.writeln('$indent2} onCancel: { reason in');
       if (withScope) {
         // Wrapped in a Task so this compiles whether or not the SDK declares
@@ -2599,10 +2606,14 @@ class SwiftGenerator {
       experimental.isEnabled(ExperimentalFeature.appSchema) &&
       info.schema != null;
 
-  /// Stable-SDK availability for an entity. Bumped to iOS 18.4 when any property
-  /// uses semantic `indexingKey` (the `@Property(indexingKey:)` init is 18.4+).
+  static const _baseAvailability = 'iOS 17.0';
+
+  /// `@Property(indexingKey:)` is iOS 18.4.
+  static const _indexingKeyAvailability = 'iOS 18.4';
+
+  /// Stable-SDK availability for an entity.
   String _stableEntityAvailability(EntityInfo info) =>
-      info.hasIndexingKeys ? 'iOS 18.4' : 'iOS 17.0';
+      info.hasIndexingKeys ? _indexingKeyAvailability : _baseAvailability;
 
   /// Emits the entity struct, its query struct and any extensions at the given
   /// availability, optionally prefixing the struct with an App Schema macro.
@@ -3459,9 +3470,7 @@ class SwiftGenerator {
       buffer.writeln(
         _generateShortcutsProviderBody(shortcuts, {
           for (final intent in intents)
-            if (_intentExclusions(intent, entities, enums)
-                case final exclusions?)
-              intent.className: _sdk273ConditionExcluding(exclusions),
+            intent.className: _intentForms(intent, entities, enums),
         }),
       );
       buffer.writeln();
@@ -3768,22 +3777,68 @@ class SwiftGenerator {
     List<EntityInfo> entities = const [],
     List<EnumInfo> enums = const [],
   }) {
-    final sdk273 = _intentExclusions(info, entities, enums);
-    if (_usesExperimentalIntent(info) || sdk273 != null) {
-      buffer.writeln('#if ${_conditionFor(sdk273)}');
-      _generateExperimentalIntentBody(
-        buffer,
-        info,
-        needsSdk273: sdk273 != null,
-      );
+    final forms = _intentForms(info, entities, enums);
+    if (forms.wwdc case final wwdc?) {
+      buffer.writeln('#if ${wwdc.condition}');
+      _generateExperimentalIntentBody(buffer, info, wwdc.availability);
       buffer.writeln();
       buffer.writeln('#else');
-      _generateStableIntentBody(buffer, info);
+      _generateStableIntentBody(buffer, info, forms.stable);
       buffer.writeln();
       buffer.write('#endif');
     } else {
-      _generateStableIntentBody(buffer, info);
+      _generateStableIntentBody(buffer, info, forms.stable);
     }
+  }
+
+  /// The availability of [info]'s stable form, and of its WWDC26 form with the
+  /// `#if` condition when it has one. A struct cannot be available earlier than
+  /// the types it stores, so the parameters count as well as [info] itself.
+  _IntentForms _intentForms(
+    IntentInfo info,
+    List<EntityInfo> entities,
+    List<EnumInfo> enums,
+  ) {
+    final exclusions = _intentExclusions(info, entities, enums);
+    final entitiesByClass = {for (final e in entities) e.className: e};
+    final enumsByClass = {for (final e in enums) e.className: e};
+    final takenEntities = [
+      for (final p in info.parameters)
+        // Without `rich-types` a union parameter is its first case's entity;
+        // with it the intent needs iOS 27 anyway.
+        ?entitiesByClass[p.entityType ??
+            p.entityCollectionType ??
+            p.unionInfo?.cases.first.entityType],
+    ];
+    final takesWwdcType =
+        takenEntities.any(_dualBranches) ||
+        info.parameters.any(
+          (p) =>
+              _usesExperimentalEnumSchema(enumsByClass[p.enumType]) ||
+              (p.generableInfo != null &&
+                  _storesSchemaEnum(p.generableInfo!, enums)),
+        );
+
+    // CancellableIntent alone is iOS 26.4; everything else is iOS 27.
+    final needsIos27 =
+        takesWwdcType ||
+        _isLongRunning(info) ||
+        _executionTargets(info).isNotEmpty ||
+        _usesExperimentalSchema(info) ||
+        _usesExperimentalRichTypes(info);
+    return (
+      wwdc: exclusions != null || takesWwdcType || _usesExperimentalIntent(info)
+          ? (
+              condition: _conditionFor(exclusions),
+              availability: exclusions != null || needsIos27
+                  ? _availabilityFor(exclusions)
+                  : 'iOS 26.4',
+            )
+          : null,
+      stable: takenEntities.any((e) => e.hasIndexingKeys)
+          ? _indexingKeyAvailability
+          : _baseAvailability,
+    );
   }
 
   /// The platforms [info]'s WWDC26 branch is missing from when it names
@@ -3810,8 +3865,12 @@ class SwiftGenerator {
         _schemaExclusions(enumsByClass[p.enumType]?.schema),
         if (p.generableInfo case final generable?)
           _generableExclusions(generable, enums),
-        for (final c in p.unionInfo?.cases ?? const <UnionCaseInfo>[])
-          entityExclusions(c.entityType),
+        if (p.unionInfo case final union?)
+          for (final c
+              in experimental.isEnabled(ExperimentalFeature.richTypes)
+                  ? union.cases
+                  : union.cases.take(1))
+            entityExclusions(c.entityType),
       ],
     ]);
   }
@@ -3824,30 +3883,46 @@ class SwiftGenerator {
     List<EnumInfo> enums,
   ) {
     final exclusions = _generableExclusions(info, enums);
-    if (exclusions == null) {
-      _writeGenerableStruct(buffer, info, sdk273: false);
+    if (exclusions == null && !_storesSchemaEnum(info, enums)) {
+      _writeGenerableStruct(buffer, info, _baseAvailability);
       return;
     }
-    buffer.writeln('#if ${_sdk273ConditionExcluding(exclusions)}');
-    _writeGenerableStruct(buffer, info, sdk273: true);
+    buffer.writeln('#if ${_conditionFor(exclusions)}');
+    _writeGenerableStruct(
+      buffer,
+      info,
+      _availabilityFor(exclusions),
+      generable: experimental.isEnabled(ExperimentalFeature.generable),
+    );
     buffer.writeln();
     buffer.writeln('#else');
-    _writeGenerableStruct(buffer, info, sdk273: false);
+    _writeGenerableStruct(buffer, info, _baseAvailability);
     buffer.writeln();
     buffer.write('#endif');
   }
 
+  /// Whether [info] or a class nested in it stores an enum with a schema.
+  bool _storesSchemaEnum(GenerableInfo info, List<EnumInfo> enums) {
+    final byClass = {for (final e in enums) e.className: e};
+    return [
+      for (final generable in info.withNested) ...generable.properties,
+    ].any((p) => _usesExperimentalEnumSchema(byClass[p.elementType]));
+  }
+
+  bool _usesExperimentalEnumSchema(EnumInfo? info) =>
+      experimental.isEnabled(ExperimentalFeature.appSchema) &&
+      info?.schema != null;
+
   void _writeGenerableStruct(
     StringBuffer buffer,
-    GenerableInfo info, {
-    required bool sdk273,
+    GenerableInfo info,
+    String availability, {
+    bool generable = false,
   }) {
-    final generable =
-        sdk273 && experimental.isEnabled(ExperimentalFeature.generable);
     final indent2 = _indent * 2;
     final title = _swiftLiteral(info.title);
 
-    buffer.writeln('@available(${sdk273 ? 'iOS 27.3' : 'iOS 17.0'}, *)');
+    buffer.writeln('@available($availability, *)');
     if (generable) buffer.writeln('@AppEntity(.generable)');
     buffer.writeln('struct ${info.className}: TransientAppEntity {');
     buffer.writeln(
@@ -3971,12 +4046,23 @@ class SwiftGenerator {
   ///
   /// Requires both the opt-in `long-running` feature to be enabled and the
   /// intent to actually declare one of the experimental execution attributes.
-  bool _usesExperimentalExecution(IntentInfo info) {
-    if (!experimental.isEnabled(ExperimentalFeature.longRunning)) return false;
-    return info.longRunning ||
-        info.cancellable ||
-        (info.executionTargets != null && info.executionTargets!.isNotEmpty);
-  }
+  bool _usesExperimentalExecution(IntentInfo info) =>
+      _isLongRunning(info) ||
+      _isCancellable(info) ||
+      _executionTargets(info).isNotEmpty;
+
+  bool _isLongRunning(IntentInfo info) =>
+      experimental.isEnabled(ExperimentalFeature.longRunning) &&
+      info.longRunning;
+
+  bool _isCancellable(IntentInfo info) =>
+      experimental.isEnabled(ExperimentalFeature.longRunning) &&
+      info.cancellable;
+
+  List<IntentExecutionTargetType> _executionTargets(IntentInfo info) =>
+      experimental.isEnabled(ExperimentalFeature.longRunning)
+      ? info.executionTargets ?? const []
+      : const [];
 
   /// Whether [info] should emit the `@AppIntent(schema:)` macro (app-schema
   /// feature enabled and a schema declared).
@@ -3985,8 +4071,12 @@ class SwiftGenerator {
       info.schema != null;
 
   /// Generates the stable (released-SDK) intent struct.
-  void _generateStableIntentBody(StringBuffer buffer, IntentInfo info) {
-    buffer.writeln('@available(iOS 17.0, *)');
+  void _generateStableIntentBody(
+    StringBuffer buffer,
+    IntentInfo info,
+    String availability,
+  ) {
+    buffer.writeln('@available($availability, *)');
     buffer.writeln('struct ${info.className}: AppIntent {');
 
     _writeIntentTitle(buffer, info);
@@ -4026,31 +4116,18 @@ class SwiftGenerator {
   /// problem of conditionally conforming to a newer-OS protocol).
   void _generateExperimentalIntentBody(
     StringBuffer buffer,
-    IntentInfo info, {
-    bool needsSdk273 = false,
-  }) {
-    final hasExecutionTargets =
-        info.executionTargets != null && info.executionTargets!.isNotEmpty;
+    IntentInfo info,
+    String availability,
+  ) {
+    final executionTargets = _executionTargets(info);
     final hasSchema = _usesExperimentalSchema(info);
     final nativeRichTypes = _usesExperimentalRichTypes(info);
 
     final conformances = <String>['AppIntent'];
-    if (info.longRunning) conformances.add('LongRunningIntent');
-    if (info.cancellable) conformances.add('CancellableIntent');
+    if (_isLongRunning(info)) conformances.add('LongRunningIntent');
+    if (_isCancellable(info)) conformances.add('CancellableIntent');
 
-    // LongRunningIntent, IntentExecutionTargets, App Schema and native
-    // `Duration` parameters are iOS 27+; CancellableIntent on its own is
-    // iOS 26.4+.
-    final minVersion = needsSdk273
-        ? '27.3'
-        : (info.longRunning ||
-              hasExecutionTargets ||
-              hasSchema ||
-              nativeRichTypes)
-        ? '27.0'
-        : '26.4';
-
-    buffer.writeln('@available(iOS $minVersion, *)');
+    buffer.writeln('@available($availability, *)');
     // The @AppIntent(schema:) macro adds the AppIntent conformance itself, but
     // the explicit ": AppIntent" is redundant-and-OK and keeps the stable/
     // experimental structs structurally identical.
@@ -4063,10 +4140,17 @@ class SwiftGenerator {
     _writeIntentDescription(buffer, info);
     _writeIntentAuthenticationPolicy(buffer, info);
 
-    if (hasExecutionTargets) {
-      final members = info.executionTargets!
-          .map(_executionTargetToSwift)
-          .join(', ');
+    // No `openAppWhenRun` or `@available` here: this form is iOS 26.4 or later,
+    // and a member cannot be available earlier than its struct.
+    if (_needsForeground(info)) {
+      buffer.writeln();
+      buffer.writeln(
+        '${_indent}static var supportedModes: IntentModes { .foreground }',
+      );
+    }
+
+    if (executionTargets.isNotEmpty) {
+      final members = executionTargets.map(_executionTargetToSwift).join(', ');
       buffer.writeln();
       buffer.writeln(
         '${_indent}static var allowedExecutionTargets: IntentExecutionTargets { [$members] }',
@@ -4183,26 +4267,32 @@ class SwiftGenerator {
 
   /// Generates shortcuts provider body without import statement.
   ///
-  /// [sdk273Intents] maps an intent class that moves to iOS 27.3 to the
-  /// condition of that branch. The provider itself stays at iOS 17, so such a
-  /// shortcut goes behind `if #available` there.
+  /// The provider itself stays at iOS 17, so a shortcut for an intent that is
+  /// newer than that ([intentForms]) goes behind `if #available`.
   String _generateShortcutsProviderBody(
     List<AppShortcutInfo> shortcuts, [
-    Map<String, String> sdk273Intents = const {},
+    Map<String, _IntentForms> intentForms = const {},
   ]) {
     final buffer = StringBuffer();
     final indent = _indent * 2;
 
-    final hasGuarded = shortcuts.any(
-      (s) => sdk273Intents.containsKey(s.intentClassName),
-    );
-    if (hasGuarded) _writeAvailabilityShortcutsBuilder(buffer);
+    final forms = [for (final s in shortcuts) ?intentForms[s.intentClassName]];
+    final guardsStable = forms.any((f) => f.stable != _baseAvailability);
+    final guardsWwdc = forms.any((f) => f.wwdc != null);
 
-    // Availability and struct declaration
-    buffer.writeln('@available(iOS 17.0, *)');
+    if (guardsStable || guardsWwdc) {
+      if (!guardsStable) buffer.writeln('#if APP_INTENTS_WWDC26');
+      _writeAvailabilityShortcutsBuilder(buffer);
+      if (!guardsStable) buffer.writeln('#endif');
+      buffer.writeln();
+    }
+
+    buffer.writeln('@available($_baseAvailability, *)');
     buffer.writeln('struct AppShortcuts: AppShortcutsProvider {');
-    if (hasGuarded) {
-      buffer.writeln('$_indent#if ${_sdk273ConditionExcluding(const {})}');
+    if (guardsStable) {
+      buffer.writeln('$_indent@$_availabilityShortcutsBuilder');
+    } else if (guardsWwdc) {
+      buffer.writeln('$_indent#if APP_INTENTS_WWDC26');
       buffer.writeln('$_indent@$_availabilityShortcutsBuilder');
       buffer.writeln('$_indent#else');
       buffer.writeln('$_indent@AppShortcutsBuilder');
@@ -4213,24 +4303,38 @@ class SwiftGenerator {
     buffer.writeln('${_indent}static var appShortcuts: [AppShortcut] {');
 
     for (final shortcut in shortcuts) {
-      final condition = sdk273Intents[shortcut.intentClassName];
-      if (condition == null) {
-        _writeAppShortcut(buffer, shortcut, indent);
-        continue;
+      final forms = intentForms[shortcut.intentClassName];
+      final stable = forms?.stable ?? _baseAvailability;
+      if (forms?.wwdc case final wwdc?) {
+        buffer.writeln('$indent#if ${wwdc.condition}');
+        _writeGuardedAppShortcut(buffer, shortcut, wwdc.availability);
+        buffer.writeln('$indent#else');
+        _writeGuardedAppShortcut(buffer, shortcut, stable);
+        buffer.writeln('$indent#endif');
+      } else {
+        _writeGuardedAppShortcut(buffer, shortcut, stable);
       }
-      buffer.writeln('$indent#if $condition');
-      buffer.writeln('${indent}if #available(iOS 27.3, *) {');
-      _writeAppShortcut(buffer, shortcut, '$indent$_indent');
-      buffer.writeln('$indent}');
-      buffer.writeln('$indent#else');
-      _writeAppShortcut(buffer, shortcut, indent);
-      buffer.writeln('$indent#endif');
     }
 
     buffer.writeln('$_indent}');
     buffer.write('}');
 
     return buffer.toString();
+  }
+
+  void _writeGuardedAppShortcut(
+    StringBuffer buffer,
+    AppShortcutInfo shortcut,
+    String availability,
+  ) {
+    final indent = _indent * 2;
+    if (availability == _baseAvailability) {
+      _writeAppShortcut(buffer, shortcut, indent);
+      return;
+    }
+    buffer.writeln('${indent}if #available($availability, *) {');
+    _writeAppShortcut(buffer, shortcut, '$indent$_indent');
+    buffer.writeln('$indent}');
   }
 
   static const _availabilityShortcutsBuilder = 'AvailabilityShortcutsBuilder';
@@ -4242,7 +4346,6 @@ class SwiftGenerator {
   /// ones 17.4 added, because the App Intents metadata is read from the calls
   /// the builder turns the body into.
   void _writeAvailabilityShortcutsBuilder(StringBuffer buffer) {
-    buffer.writeln('#if ${_sdk273ConditionExcluding(const {})}');
     buffer.writeln('''
 /// `AppShortcutsBuilder` accepts `if #available` only from iOS 17.4.
 @available(iOS 17.0, *)
@@ -4263,9 +4366,7 @@ enum $_availabilityShortcutsBuilder {
     static func buildOptional(_ shortcuts: [AppShortcut]?) -> [AppShortcut] {
         shortcuts ?? []
     }
-}
-#endif
-''');
+}''');
   }
 
   /// Writes one `AppShortcut(...)` expression.
@@ -4421,8 +4522,7 @@ enum $_availabilityShortcutsBuilder {
   /// emits the `@AppEnum(schema:)` form in `#if APP_INTENTS_WWDC26` and the
   /// stable form in `#else`.
   void _generateEnumBody(StringBuffer buffer, EnumInfo info) {
-    if (experimental.isEnabled(ExperimentalFeature.appSchema) &&
-        info.schema != null) {
+    if (_usesExperimentalEnumSchema(info)) {
       buffer.writeln('#if ${_wwdcCondition(info.schema)}');
       _writeEnumStruct(
         buffer,

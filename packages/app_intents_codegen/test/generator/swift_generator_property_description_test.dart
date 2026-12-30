@@ -275,7 +275,7 @@ void main() {
       expect(
         swift,
         contains(
-          '$_gate\n'
+          '#if APP_INTENTS_WWDC26\n'
           '/// `AppShortcutsBuilder` accepts `if #available` only from iOS 17.4.\n'
           '@available(iOS 17.0, *)\n'
           '@resultBuilder\n'
@@ -285,7 +285,7 @@ void main() {
       expect(
         swift,
         contains(
-          '    $_gate\n'
+          '    #if APP_INTENTS_WWDC26\n'
           '    @AvailabilityShortcutsBuilder\n'
           '    #else\n'
           '    @AppShortcutsBuilder\n'

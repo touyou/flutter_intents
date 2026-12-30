@@ -1626,8 +1626,11 @@ to set.
 - `@EntitySpec(snippet:)` adds a conformance on 27.3 and leaves the entity as it
   is. See [Cards for entities](#cards-for-entities).
 - An intent that takes a `video` entity, one with property descriptions or an
-  `authenticationPolicy` (or a union with one), or a generable one moves to the
+  `authenticationPolicy` (or, with `rich-types`, a union with one), or a generable one moves to the
   27.3 branch with it, so it never names a type newer than itself. Its App Shortcut goes behind `if #available(iOS 27.3, *)`.
+  In the same way, an intent that takes an entity or enum with a `schema` needs
+  iOS 27.0 with `app-schema`. One that takes an entity with an `indexingKey`
+  needs iOS 18.4, with or without experimental generation.
 
 ### Siri AI: tools and app skills
 
