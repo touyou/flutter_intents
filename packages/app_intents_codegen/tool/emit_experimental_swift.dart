@@ -45,6 +45,16 @@ void main(List<String> args) {
     importable: true, // #129 — exporting: + importing: in one representation
     syncable: true, // #55 SyncableEntity
     relevantEntities: true, // #55 RelevantEntities donator
+    // #202: an entity card, on an entity that stays at iOS 17.
+    snippet: SnippetInfo(
+      title: '{name}',
+      rows: [
+        SnippetRowInfo(label: 'Detail', value: '{detail}'),
+        SnippetRowInfo(label: 'Price', value: '{price}'),
+        SnippetRowInfo(label: 'Stock', value: '{stock}'),
+        SnippetRowInfo(label: 'Restock', value: '{restock}'),
+      ],
+    ),
     properties: [
       EntityPropertyInfo(
         fieldName: 'id',
@@ -60,6 +70,27 @@ void main(List<String> args) {
         fieldName: 'detail',
         dartType: 'String',
         role: EntityPropertyRole.subtitle,
+      ),
+      EntityPropertyInfo(
+        fieldName: 'price',
+        dartType: 'double',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Price',
+      ),
+      EntityPropertyInfo(
+        fieldName: 'stock',
+        dartType: 'int?',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Stock',
+      ),
+      EntityPropertyInfo(
+        fieldName: 'restock',
+        dartType: 'DateTime?',
+        role: EntityPropertyRole.none,
+        exposeAsProperty: true,
+        propertyTitle: 'Restock',
       ),
     ],
   );
@@ -486,6 +517,12 @@ void main(List<String> args) {
     identifier: 'com.example.app.GuideEntity',
     title: 'Guide',
     pluralTitle: 'Guides',
+    // #202: an entity card, on an entity that itself moves to 27.3.
+    snippet: SnippetInfo(
+      title: '{name}',
+      subtitle: '{text}',
+      systemImageName: 'book',
+    ),
     properties: [
       EntityPropertyInfo(
         fieldName: 'id',

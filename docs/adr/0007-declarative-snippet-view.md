@@ -93,3 +93,26 @@ String Catalog 経由でローカライズされる。
 - 任意の Flutter ウィジェットのスニペット（ADR 0004 のとおり NO-GO）。
 - `SnippetIntent`（iOS 26）による対話スニペット・`reload()`・スニペット内 `Button(intent:)`。
 - スニペット内でのエンティティ画像表示（現状 SF Symbol のみ）。
+
+## 追補（2026-12-30、#202）: エンティティのカード
+
+27.3 の `SnippetRepresentableEntity` は、Intent の結果ではなくエンティティごとのカードを
+宣言するもの。`CardSnippet` のクロージャーに SwiftUI のビューを渡す。
+
+**決定**: `@EntitySpec(snippet: SnippetTemplate(...))`。上のレイアウトをそのまま使い、
+プレースホルダはエンティティのフィールドを指す。
+
+- 生成物は `extension <Entity>: SnippetRepresentableEntity`。足すだけなので、エンティティ
+  本体は iOS 17 のまま変わらない。
+- Apple はカードを静的な内容で作るよう求めている（システムが前もって描いて保存するため）。
+  固定レイアウトの制約とちょうど合う。
+- `supportedFamilies` は `.standard` だけ。`.compact` を宣言しないと `DisplayRepresentation`
+  （タイトル・サブタイトル・画像）が出るので、小さいカードとしてはそれで足りる。
+- `Button(intent:)` は入れない。本文の「対象外」と同じ理由。
+
+同じ issue のほかの 2 つは採らない。`DeleteIntent.Target` と `EntityCollectionSearchCriteria`
+は、それぞれ `DeleteIntent` と検索条件のパラメータを生成して初めて意味を持つが、codegen は
+どちらも生成していない。必要になったら、その対応と一緒に扱う。
+
+根拠: [Presenting an entity as a card snippet](https://developer.apple.com/documentation/appintents/presenting-an-entity-as-a-card-snippet)、
+[CardSnippet](https://developer.apple.com/documentation/appintents/cardsnippet)（2026-12-30 確認）。

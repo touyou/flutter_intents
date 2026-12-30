@@ -945,6 +945,37 @@ FlutterBridge を呼ぶ場合だけです。URL scheme / foreground の Intent �
 ため対象外です。このレイアウトを超える表現が要る場合は `openAppWhenRun` でアプリ本体を
 開いてください。
 
+#### エンティティのカード
+
+Siri は、どのタスクのことかを確かめるときなど、エンティティだけを見せることもあります。
+ふだんはタイトル・サブタイトル・画像が出ます。27.3 SDK では、`@EntitySpec(snippet:)` に
+同じテンプレートを渡すと、代わりにカードが出ます:
+
+```dart
+@EntitySpec(
+  identifier: 'com.example.app.TaskEntity',
+  title: 'Task',
+  pluralTitle: 'Tasks',
+  snippet: SnippetTemplate(
+    title: '{title}',
+    systemImageName: 'checklist',
+    rows: [SnippetRow(label: 'Due', value: '{dueDate}')],
+  ),
+)
+```
+
+プレースホルダにはエンティティ自身のフィールドを書きます。使えるのは `@EntityTitle`、
+`@EntitySubtitle`、`@EntityProperty` の付いた `String` / `int` / `double` / `DateTime` です。
+Intent は実行されていないので、`{result.key}` は使えません。
+
+- `--experimental=entity-snippet` を付けて生成します
+  （[実験的生成の有効化](#実験的生成の有効化)）。iOS 27.3 より前では、これまでどおり
+  タイトル・サブタイトル・画像が出ます。
+- カードはシステムが前もって描いておき、アプリが動いていないときにアプリの外で見せる
+  ことがあります。外で見えてよいものだけを入れてください。
+- 小さいカードしか置けない場所では、タイトル・サブタイトル・画像が出ます。
+- カードをタップするとアプリが開きます。
+
 #### Parameter Summary
 
 Shortcutsエディタでの表示を制御：
@@ -1506,7 +1537,7 @@ Swift は `#if APP_INTENTS_WWDC26` で囲まれビルド設定からも切り替
 # マスタースイッチ + 機能選択（カンマ区切り）。マスター OFF なら一切出力しない。
 dart run app_intents_codegen:generate_swift \
   --experimental-wwdc26 \
-  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable
+  --experimental=value-representation,donation,long-running,app-schema,ownership,rich-types,reindexing,tool,property-description,generable,entity-snippet
 ```
 
 出力された WWDC26 形をコンパイルするには、Xcode のターゲットの **Active Compilation
@@ -1526,11 +1557,12 @@ Conditions**（Swift フラグ）に `APP_INTENTS_WWDC26` を追加します。�
 | `tool` | `@IntentSpec(tool: true)` による `ToolIntent` 準拠 — Siri が呼べるツールになる（27.3 SDK、#200） |
 | `property-description` | `@EntityProperty(description:)` を `@Property(title:description:)` として生成 — そのエンティティは iOS 27.3 以降になる（27.3 SDK、#200） |
 | `generable` | `@GenerableEntitySpec` を `@AppEntity(.generable)` として生成 — Siri が依頼の文から値を埋める（27.3 SDK、#200） |
+| `entity-snippet` | `@EntitySpec(snippet:)` による `SnippetRepresentableEntity` 準拠 — Siri がエンティティを見せるときのカード（27.3 SDK、#202） |
 
 #### 27.3 SDK が必要な機能
 
-`video` スキーマドメイン、`ToolIntent`、プロパティの説明文、generable エンティティは
-iOS 27.3 SDK で追加されました。
+`video` スキーマドメイン、`ToolIntent`、プロパティの説明文、generable エンティティ、
+エンティティのカードは iOS 27.3 SDK で追加されました。
 生成コードは
 `#if APP_INTENTS_WWDC26 && canImport(AppIntents, _version: 301.2)` で囲まれます。後半は
 27.3 SDK 以降で真になります（27.2 の AppIntents は 301.1 で、Swift コンパイラは同じなので
@@ -1551,6 +1583,8 @@ iOS 27.3 SDK で追加されました。
 - `@GenerableEntitySpec` は、iOS / macOS / visionOS 27.3 では `@AppEntity(.generable)`、
   ほかでは普通の `TransientAppEntity` になります。
   [Siri が値を埋める型](#siri-が値を埋める型)を見てください。
+- `@EntitySpec(snippet:)` は 27.3 で準拠を 1 つ足すだけで、エンティティそのものは
+  変わりません。[エンティティのカード](#エンティティのカード)を見てください。
 - `video` のエンティティ、説明文の付いたエンティティ（またはそれらを含む union）、generable
   エンティティを受け取る Intent は、一緒に 27.3 の分岐へ移ります。その App Shortcut は
   `if #available(iOS 27.3, *)` で囲まれます。

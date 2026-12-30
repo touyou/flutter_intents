@@ -24,6 +24,10 @@ void main() {
         ExperimentalFeature.fromFlag('generable'),
         ExperimentalFeature.generable,
       );
+      expect(
+        ExperimentalFeature.fromFlag('entity-snippet'),
+        ExperimentalFeature.entitySnippet,
+      );
       expect(ExperimentalFeature.fromFlag('nope'), isNull);
     });
 
