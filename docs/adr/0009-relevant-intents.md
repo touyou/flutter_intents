@@ -108,7 +108,7 @@ public にするのは設定 Intent・そのパラメータ・エンティティ
 
 - Dart の `DateTime.toIso8601String()` は**必ず小数秒**を出すが、素の
   `ISO8601DateFormatter` はそれを**パースできない**。一方 `.withFractionalSeconds` を
-  付けると秒精度をパースできなくなる。生成する `appIntentsParseISO8601` は両方を試す。
+  付けると秒精度をパースできなくなる。`AppIntentsBridge` の `DartDate.parse` が両方を読む。
   ここを間違えると date / dateRange のドネーションが黙って落ち、**全置換 API なので
   「空で上書き」になる**（消えたことにすら気付けない）。
 - Flutter の標準コーデックは `DateTime` を運べない。`DateTime` はウィジェットパラメータの

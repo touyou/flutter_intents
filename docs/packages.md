@@ -614,7 +614,8 @@ packages/app_intents/ios/
     │       ├── FlutterBridge.swift     # Main communication bridge
     │       ├── ErrorHandling.swift     # AppIntentError type
     │       ├── EntityCache.swift       # AppIntentsEntityCache (App Extension read-only cache)
-    │       └── EntityImage.swift       # EntityImageSource enum
+    │       ├── EntityImage.swift       # EntityImageSource enum
+    │       └── DartDate.swift          # Reads DateTime.toIso8601String()
     └── Tests/
 ```
 
