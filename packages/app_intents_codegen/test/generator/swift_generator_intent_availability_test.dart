@@ -332,7 +332,13 @@ void main() {
         ],
       );
 
-      expect(swift, contains('${_declaration('iOS 27.0')}AppIntent {'));
+      expect(
+        swift,
+        contains(
+          '@AppIntent(schema: .whiteboard.openBoard)\n'
+          'struct OpenNoteIntent: AppIntent {\n',
+        ),
+      );
       expect(swift, isNot(contains('performBackgroundTask')));
       expect(swift, isNot(contains('allowedExecutionTargets')));
     });
