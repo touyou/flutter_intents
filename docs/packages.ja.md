@@ -612,7 +612,8 @@ packages/app_intents/ios/
     │       ├── FlutterBridge.swift     # メイン通信ブリッジ
     │       ├── ErrorHandling.swift     # AppIntentErrorエラー型
     │       ├── EntityCache.swift       # AppIntentsEntityCache（App Extension 向け読み取り専用キャッシュ）
-    │       └── EntityImage.swift       # EntityImageSource列挙型
+    │       ├── EntityImage.swift       # EntityImageSource列挙型
+    │       └── DartDate.swift          # DateTime.toIso8601String() の読み取り
     └── Tests/
 ```
 
