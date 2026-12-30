@@ -212,12 +212,8 @@ abstract class AppIntentsPlatform extends PlatformInterface {
   /// [entityId] = the instance id). Creates/updates the current user activity
   /// and makes it current. Call [clearOnscreenEntity] when leaving the screen.
   ///
-  /// **PoC status**: the user-activity lifecycle (`becomeCurrent` /
-  /// `targetContentIdentifier`) uses stable APIs and works today. The actual
-  /// `NSUserActivity.appEntityIdentifier` AppEntity association is iOS 26+ and
-  /// needs the concrete entity type — see the on-device PoC note in
-  /// `docs/adr/0004-onscreen-awareness-feasibility.md`. iOS-only; a no-op
-  /// elsewhere.
+  /// iOS-only; a no-op elsewhere. The entity association is iOS 18.2+ and needs
+  /// the generated `registerOnscreenEntities()` to be called from AppDelegate.
   Future<void> setOnscreenEntity(
     String entityIdentifier,
     String entityId, {
@@ -229,6 +225,13 @@ abstract class AppIntentsPlatform extends PlatformInterface {
   /// Clears the onscreen entity association set by [setOnscreenEntity] (#56).
   Future<void> clearOnscreenEntity() {
     throw UnimplementedError('clearOnscreenEntity() has not been implemented.');
+  }
+
+  /// Replaces the entities Siri can find by their place on screen (#56).
+  ///
+  /// iOS-only (18.4+); a no-op elsewhere.
+  Future<void> setOnscreenEntities(List<OnscreenEntity> entities) {
+    throw UnimplementedError('setOnscreenEntities() has not been implemented.');
   }
 
   /// Refreshes the parameters of the app's App Shortcuts (#149).

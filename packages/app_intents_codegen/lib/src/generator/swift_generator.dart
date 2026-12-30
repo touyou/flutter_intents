@@ -168,11 +168,15 @@ class SwiftGenerator {
     StringBuffer buffer,
     IntentParamInfo param, {
     bool nativeRichTypes = false,
+    bool nativeCollections = false,
   }) {
     // File type parameters use IntentFile
     if (param.fileType != null) {
-      final isNullable = param.isOptional || param.dartType.endsWith('?');
-      final swiftType = isNullable ? 'IntentFile?' : 'IntentFile';
+      final swiftType = _swiftParameterType(
+        param,
+        nativeRichTypes: nativeRichTypes,
+        nativeCollections: nativeCollections,
+      );
       final paramParts = <String>['title: "${param.title}"'];
       if (param.description != null) {
         paramParts.add('description: "${param.description}"');
@@ -183,11 +187,11 @@ class SwiftGenerator {
       return;
     }
 
-    // Use entity type, enum type, or map Dart type to Swift type
-    final swiftType =
-        param.entityType ??
-        param.enumType ??
-        _swiftParameterType(param, nativeRichTypes: nativeRichTypes);
+    final swiftType = _swiftParameterType(
+      param,
+      nativeRichTypes: nativeRichTypes,
+      nativeCollections: nativeCollections,
+    );
 
     // Build @Parameter annotation
     final paramParts = <String>['title: "${param.title}"'];
@@ -198,13 +202,28 @@ class SwiftGenerator {
     buffer.writeln('${_indent}var ${param.fieldName}: $swiftType');
   }
 
+  /// The Swift type of a schema intent's [param] in the
+  /// `#if APP_INTENTS_WWDC26` branch.
+  String schemaParameterType(IntentParamInfo param) => _swiftParameterType(
+    param,
+    nativeRichTypes: experimental.isEnabled(ExperimentalFeature.richTypes),
+    nativeCollections: false,
+  );
+
   /// The Swift `@Parameter` type for [param], accounting for the rich-type
   /// fallbacks. See [_writeParameter] for the [nativeRichTypes] semantics.
   String _swiftParameterType(
     IntentParamInfo param, {
     required bool nativeRichTypes,
+    required bool nativeCollections,
   }) {
     final nullable = param.dartType.endsWith('?');
+    if (param.fileType != null) {
+      return param.isOptional || nullable ? 'IntentFile?' : 'IntentFile';
+    }
+    if (param.entityType ?? param.enumType case final type?) {
+      return nullable ? '$type?' : type;
+    }
     if (_isDurationParam(param)) {
       final base = nativeRichTypes ? 'Duration' : 'Measurement<UnitDuration>';
       return nullable ? '$base?' : base;
@@ -219,7 +238,9 @@ class SwiftGenerator {
       // Native EntityCollection<Entity> (iOS 27) vs. a plain [Entity] array
       // fallback. Both yield the same `[String]` identifier wire.
       final entity = param.entityCollectionType!;
-      final base = nativeRichTypes ? 'EntityCollection<$entity>' : '[$entity]';
+      final base = nativeCollections
+          ? 'EntityCollection<$entity>'
+          : '[$entity]';
       return nullable ? '$base?' : base;
     }
     if (_isUnionParam(param)) {
@@ -301,19 +322,13 @@ class SwiftGenerator {
       return '${param.fieldName}${isNullable ? '?' : ''}._dartValues';
     }
 
-    // Entity types: use .id
-    if (param.entityType != null) {
-      return '${param.fieldName}.id';
-    }
-
-    // Enum types: use .rawValue
-    if (param.enumType != null) {
-      return '${param.fieldName}.rawValue';
-    }
+    final isNullable = param.dartType.endsWith('?');
+    final reference = '${param.fieldName}${isNullable ? '?' : ''}';
+    if (param.entityType != null) return '$reference.id';
+    if (param.enumType != null) return '$reference.rawValue';
 
     final isDate =
         param.dartType == 'DateTime' || param.dartType == 'DateTime?';
-    final isNullable = param.dartType.endsWith('?');
 
     if (isDate) {
       if (isNullable) {
@@ -674,7 +689,9 @@ class SwiftGenerator {
       if (!_isEntityCollectionParam(param)) continue;
       final name = param.fieldName;
       final isNullable = param.isOptional || param.dartType.endsWith('?');
-      final access = nativeRichTypes ? '.identifiers' : '.map { \$0.id }';
+      final access = _usesNativeCollections(info, nativeRichTypes)
+          ? '.identifiers'
+          : '.map { \$0.id }';
       if (isNullable) {
         buffer.writeln('${indent2}let ${name}Ids: [String]? = $name?$access');
       } else {
@@ -1417,21 +1434,14 @@ class SwiftGenerator {
     final isNullable = param.dartType.endsWith('?');
     final isDate =
         param.dartType == 'DateTime' || param.dartType == 'DateTime?';
-    final isEntity = param.entityType != null;
-    final isEnum = param.enumType != null;
 
-    // Entity types: use .id for the URL value
-    if (isEntity) {
+    if (param.entityType != null || param.enumType != null) {
+      final name = param.fieldName;
+      final value = param.entityType != null ? 'id' : 'rawValue';
+      final append =
+          'queryItems.append(URLQueryItem(name: "$name", value: $name.$value))';
       buffer.writeln(
-        '$_indent${_indent}queryItems.append(URLQueryItem(name: "${param.fieldName}", value: ${param.fieldName}.id))',
-      );
-      return;
-    }
-
-    // Enum types: use .rawValue for the URL value
-    if (isEnum) {
-      buffer.writeln(
-        '$_indent${_indent}queryItems.append(URLQueryItem(name: "${param.fieldName}", value: ${param.fieldName}.rawValue))',
+        '$_indent$_indent${isNullable ? 'if let $name { $append }' : append}',
       );
       return;
     }
@@ -1905,13 +1915,8 @@ class SwiftGenerator {
     final isDate =
         param.dartType == 'DateTime' || param.dartType == 'DateTime?';
     if (isDate) {
-      // Wire format is an ISO8601 string (see _paramValueExpression). Round-
-      // trip via ISO8601DateFormatter; silently skip on parse failure.
       buffer.writeln(
-        '${indent3}if let s = params["${param.fieldName}"] as? String,',
-      );
-      buffer.writeln(
-        '$indent3${_indent}let d = ISO8601DateFormatter().date(from: s) {',
+        '${indent3}if let d = DartDate.parse(params["${param.fieldName}"]) {',
       );
       buffer.writeln('$indent3${_indent}intent.${param.fieldName} = d');
       buffer.writeln('$indent3}');
@@ -2735,10 +2740,7 @@ class SwiftGenerator {
   /// String properties) still compiles.
   ///
   /// Throws for types that have no synthesizable default — those cannot be
-  /// exposed via `@EntityProperty`. Note: non-String exposed properties (e.g.
-  /// `Date`) compile via this default but are not populated from the cached
-  /// dict (the query reads only String properties), so they always take the
-  /// default value at construction.
+  /// exposed via `@EntityProperty`.
   String _defaultForSwiftType(String swiftType, String fieldName) {
     if (swiftType.endsWith('?')) return 'nil';
     switch (swiftType) {
@@ -3081,21 +3083,14 @@ class SwiftGenerator {
 
     // Non-role fields (exposed @Property and @EntityExportField) are read from
     // the dict so semantic content and export values are populated. A type with
-    // no dict representation (e.g. Date) is skipped and keeps the initializer's
-    // default — omitting a defaulted argument is legal as long as the ones that
-    // remain stay in declaration order, which [_initOrderedProperties] fixes.
+    // no dict representation is skipped and keeps the initializer's default —
+    // omitting a defaulted argument is legal as long as the ones that remain
+    // stay in declaration order, which [_initOrderedProperties] fixes.
     final extraProps = info.properties
-        .where(
-          (p) =>
-              p.role == EntityPropertyRole.none &&
-              _dictReadCast(p.dartType) != null,
-        )
+        .where((p) => p.role == EntityPropertyRole.none && _dictRead(p) != null)
         .toList();
     for (final prop in extraProps) {
-      buffer.writeln(
-        '${indent}let ${prop.fieldName} = '
-        'dict["${prop.fieldName}"] as? ${_dictReadCast(prop.dartType)}',
-      );
+      buffer.writeln('${indent}let ${prop.fieldName} = ${_dictRead(prop)}');
     }
 
     // Build initializer. With a dual identifier the local id is paired with
@@ -3136,30 +3131,19 @@ class SwiftGenerator {
     );
   }
 
-  /// The Swift type a non-role entity field is read back as from an entity
-  /// dictionary, or `null` when the type has no dictionary representation (the
-  /// field then keeps its initializer default).
-  ///
-  /// Numbers cross the MethodChannel — and come out of JSON — as `NSNumber`,
-  /// which conditionally casts to whichever Swift numeric type is asked for, so
-  /// an `int` written from Dart still reads back into a `Double` latitude.
-  String? _dictReadCast(String dartType) {
-    switch (dartType) {
-      case 'String':
-      case 'String?':
-        return 'String';
-      case 'double':
-      case 'double?':
-        return 'Double';
-      case 'int':
-      case 'int?':
-        return 'Int';
-      case 'bool':
-      case 'bool?':
-        return 'Bool';
-      default:
-        return null;
-    }
+  /// The optional Swift value of [prop] in an entity dictionary, or null for a
+  /// type the dictionary cannot carry. Numbers arrive as `NSNumber`, which casts
+  /// to whichever numeric type is asked for; a `DateTime` arrives as text.
+  String? _dictRead(EntityPropertyInfo prop) {
+    final value = 'dict["${prop.fieldName}"]';
+    return switch (prop.dartType.replaceAll('?', '')) {
+      'String' => '$value as? String',
+      'double' => '$value as? Double',
+      'int' => '$value as? Int',
+      'bool' => '$value as? Bool',
+      'DateTime' => 'DartDate.parse($value)',
+      _ => null,
+    };
   }
 
   /// Writes EnumerableEntityQuery extension.
@@ -3271,9 +3255,10 @@ class SwiftGenerator {
     if (intents.any((i) => _hasFileParams(i))) {
       buffer.writeln('import UniformTypeIdentifiers');
     }
-    // Shortcuts need it for the parameter-updater registration (#149).
+    // Shortcuts need it for the parameter-updater registration (#149), entities
+    // for the onscreen registration (#56).
     if (intents.any((i) => _needsCacheImport(i)) ||
-        entities.any((e) => e.effectiveCacheKey != null) ||
+        entities.isNotEmpty ||
         shortcuts.isNotEmpty) {
       buffer.writeln('import app_intents');
     }
@@ -3347,6 +3332,11 @@ class SwiftGenerator {
     // Generate entities (without individual imports)
     for (final entity in entities) {
       _generateEntityBody(buffer, entity);
+      buffer.writeln();
+    }
+
+    if (entities.isNotEmpty) {
+      buffer.writeln(_generateOnscreenEntityRegistration(entities));
       buffer.writeln();
     }
 
@@ -3858,6 +3848,11 @@ class SwiftGenerator {
       experimental.isEnabled(ExperimentalFeature.richTypes) &&
       _hasRichTypeParams(info);
 
+  /// Whether [info]'s entity lists are `EntityCollection`s. App Schemas take an
+  /// array: a `deleteBoard` with a collection does not compile.
+  bool _usesNativeCollections(IntentInfo info, bool nativeRichTypes) =>
+      nativeRichTypes && !_usesExperimentalSchema(info);
+
   /// Whether [info] should emit the experimental WWDC26 execution-control form.
   ///
   /// Requires both the opt-in `long-running` feature to be enabled and the
@@ -4051,7 +4046,12 @@ class SwiftGenerator {
     if (info.parameters.isEmpty) return;
     buffer.writeln();
     for (final param in info.parameters) {
-      _writeParameter(buffer, param, nativeRichTypes: nativeRichTypes);
+      _writeParameter(
+        buffer,
+        param,
+        nativeRichTypes: nativeRichTypes,
+        nativeCollections: _usesNativeCollections(info, nativeRichTypes),
+      );
     }
   }
 
@@ -4231,6 +4231,65 @@ enum $_availabilityShortcutsBuilder {
     buffer.writeln('$_indent}');
     buffer.write('}');
     return buffer.toString();
+  }
+
+  /// Generates `registerOnscreenEntities()` (#56).
+  ///
+  /// Dart names an onscreen entity by strings, and the plugin cannot name the
+  /// concrete `AppEntity` type that `EntityIdentifier` needs, so the plugin
+  /// holds a closure.
+  String _generateOnscreenEntityRegistration(List<EntityInfo> entities) {
+    final i3 = _indent * 3;
+    final buffer = StringBuffer();
+    buffer.writeln(
+      '/// Lets Siri resolve "this" to the entity Dart passes to `setOnscreenEntity`.',
+    );
+    buffer.writeln('/// Call it once at startup, from AppDelegate.');
+    buffer.writeln('@available(iOS 17.0, *)');
+    buffer.writeln('func registerOnscreenEntities() {');
+    buffer.writeln(
+      '${_indent}AppIntentsPlugin.onscreenEntityResolver = { entityIdentifier, id in',
+    );
+    buffer.writeln('$_indent${_indent}switch entityIdentifier {');
+    for (final entity in entities) {
+      // Dart sends one id, and a dual identifier needs its stable half too.
+      final dualId = _usesDualIdentifier(entity);
+      final stable = _stableEntityAvailability(entity);
+      buffer.writeln('$_indent${_indent}case "${entity.identifier}":');
+      if (_dualBranches(entity)) {
+        buffer.writeln('$i3#if ${_entityCondition(entity)}');
+        dualId
+            ? buffer.writeln('${i3}return nil')
+            : _writeOnscreenEntity(buffer, entity, _entityAvailability(entity));
+        buffer.writeln('$i3#else');
+        _writeOnscreenEntity(buffer, entity, stable);
+        buffer.writeln('$i3#endif');
+      } else {
+        _writeOnscreenEntity(buffer, entity, stable);
+      }
+    }
+    buffer.writeln('$_indent${_indent}default:');
+    buffer.writeln('${i3}return nil');
+    buffer.writeln('$_indent$_indent}');
+    buffer.writeln('$_indent}');
+    buffer.write('}');
+    return buffer.toString();
+  }
+
+  void _writeOnscreenEntity(
+    StringBuffer buffer,
+    EntityInfo info,
+    String availability,
+  ) {
+    final indent = _indent * 3;
+    if (availability != 'iOS 17.0') {
+      buffer.writeln(
+        '${indent}guard #available($availability, *) else { return nil }',
+      );
+    }
+    buffer.writeln(
+      '${indent}return EntityIdentifier(for: ${info.className}.self, identifier: id)',
+    );
   }
 
   /// Generates a Swift AppEnum from an [EnumInfo].
