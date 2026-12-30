@@ -2,6 +2,7 @@
 
 - `generate_swift` warns when a `schema:` declaration lacks something its App Schema asks for, naming the property or parameter. Such a build used to fail only at its last step, the App Intents metadata export (#246).
 - iOS: a nullable intent parameter with an `entityType` or `enumType` is optional in the generated Swift too. It was emitted as required, so the system always asked for it. Regenerate your Swift.
+- iOS (experimental): an intent with a `schema` takes a list of entities as an array, as App Schemas ask. With `rich-types` it was an `EntityCollection`, and a delete schema such as `whiteboard.deleteBoard` did not compile.
 - `@GenerableEntitySpec` classes as `@IntentParam` types (#200). Dart gets a `<class>FromMap` factory and the handler receives the class.
   - iOS (experimental, 27.3 SDK): `@AppEntity(.generable)` behind the new `--experimental=generable`. Every intent that takes one then needs iOS 27.3. Without the flag, a plain `TransientAppEntity`.
   - Android: an `@AppFunctionSerializable` data class with the property descriptions as KDoc.

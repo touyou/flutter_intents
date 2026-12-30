@@ -256,6 +256,24 @@ void main(List<String> args) {
     ],
   );
 
+  // `DeleteIntent` through a schema, whose entity list has to be an array.
+  const deleteBoardsIntent = IntentInfo(
+    className: 'DeleteBoardsIntent',
+    identifier: 'com.example.app.deleteBoards',
+    title: 'Delete Boards',
+    implementation: IntentImplementationType.dart,
+    schema: 'whiteboard.deleteBoard',
+    parameters: [
+      IntentParamInfo(
+        fieldName: 'entities',
+        dartType: 'List<String>',
+        title: 'Boards',
+        isOptional: false,
+        entityCollectionType: 'BoardEntity',
+      ),
+    ],
+  );
+
   // Intent exercising the dual-text + symbol result dialog (ADR 0006). Not
   // experimental — `IntentDialog(full:supporting:)` is iOS 16 and the symbol
   // form is iOS 17.2, reached through an `if #available` — but it still has to
@@ -615,6 +633,7 @@ void main(List<String> args) {
 
   final intents = [
     renameBoardIntent,
+    deleteBoardsIntent,
     dialogIntent,
     nativeIntent,
     playIntent,

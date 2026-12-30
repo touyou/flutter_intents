@@ -10,12 +10,14 @@ SwiftGenerator _experimentalGenerator() => const SwiftGenerator(
 IntentInfo _intent({
   List<IntentParamInfo> parameters = const [],
   String? urlScheme,
+  String? schema,
 }) => IntentInfo(
   className: 'TagPhotosIntent',
   identifier: 'com.example.tagPhotos',
   title: 'Tag Photos',
   implementation: IntentImplementationType.dart,
   urlScheme: urlScheme,
+  schema: schema,
   parameters: parameters,
 );
 
@@ -112,6 +114,18 @@ void main() {
           ifBranch,
           contains('let photosIds: [String]? = photos?.identifiers'),
         );
+      });
+
+      test('a schema intent keeps the array its schema asks for', () {
+        final result = _experimentalGenerator().generateAll(
+          intents: [
+            _intent(schema: 'photos.deleteAssets', parameters: [_collection]),
+          ],
+        );
+
+        expect(result, contains('@AppIntent(schema: .photos.deleteAssets)'));
+        expect(result, isNot(contains('EntityCollection<')));
+        expect(result, isNot(contains('photos.identifiers')));
       });
     });
 

@@ -168,12 +168,14 @@ class SwiftGenerator {
     StringBuffer buffer,
     IntentParamInfo param, {
     bool nativeRichTypes = false,
+    bool nativeCollections = false,
   }) {
     // File type parameters use IntentFile
     if (param.fileType != null) {
       final swiftType = _swiftParameterType(
         param,
         nativeRichTypes: nativeRichTypes,
+        nativeCollections: nativeCollections,
       );
       final paramParts = <String>['title: "${param.title}"'];
       if (param.description != null) {
@@ -188,6 +190,7 @@ class SwiftGenerator {
     final swiftType = _swiftParameterType(
       param,
       nativeRichTypes: nativeRichTypes,
+      nativeCollections: nativeCollections,
     );
 
     // Build @Parameter annotation
@@ -199,10 +202,12 @@ class SwiftGenerator {
     buffer.writeln('${_indent}var ${param.fieldName}: $swiftType');
   }
 
-  /// The Swift type of [param] in the `#if APP_INTENTS_WWDC26` branch.
-  String parameterType(IntentParamInfo param) => _swiftParameterType(
+  /// The Swift type of a schema intent's [param] in the
+  /// `#if APP_INTENTS_WWDC26` branch.
+  String schemaParameterType(IntentParamInfo param) => _swiftParameterType(
     param,
     nativeRichTypes: experimental.isEnabled(ExperimentalFeature.richTypes),
+    nativeCollections: false,
   );
 
   /// The Swift `@Parameter` type for [param], accounting for the rich-type
@@ -210,6 +215,7 @@ class SwiftGenerator {
   String _swiftParameterType(
     IntentParamInfo param, {
     required bool nativeRichTypes,
+    required bool nativeCollections,
   }) {
     final nullable = param.dartType.endsWith('?');
     if (param.fileType != null) {
@@ -232,7 +238,9 @@ class SwiftGenerator {
       // Native EntityCollection<Entity> (iOS 27) vs. a plain [Entity] array
       // fallback. Both yield the same `[String]` identifier wire.
       final entity = param.entityCollectionType!;
-      final base = nativeRichTypes ? 'EntityCollection<$entity>' : '[$entity]';
+      final base = nativeCollections
+          ? 'EntityCollection<$entity>'
+          : '[$entity]';
       return nullable ? '$base?' : base;
     }
     if (_isUnionParam(param)) {
@@ -681,7 +689,9 @@ class SwiftGenerator {
       if (!_isEntityCollectionParam(param)) continue;
       final name = param.fieldName;
       final isNullable = param.isOptional || param.dartType.endsWith('?');
-      final access = nativeRichTypes ? '.identifiers' : '.map { \$0.id }';
+      final access = _usesNativeCollections(info, nativeRichTypes)
+          ? '.identifiers'
+          : '.map { \$0.id }';
       if (isNullable) {
         buffer.writeln('${indent2}let ${name}Ids: [String]? = $name?$access');
       } else {
@@ -3844,6 +3854,11 @@ class SwiftGenerator {
       experimental.isEnabled(ExperimentalFeature.richTypes) &&
       _hasRichTypeParams(info);
 
+  /// Whether [info]'s entity lists are `EntityCollection`s. App Schemas take an
+  /// array: a `deleteBoard` with a collection does not compile.
+  bool _usesNativeCollections(IntentInfo info, bool nativeRichTypes) =>
+      nativeRichTypes && !_usesExperimentalSchema(info);
+
   /// Whether [info] should emit the experimental WWDC26 execution-control form.
   ///
   /// Requires both the opt-in `long-running` feature to be enabled and the
@@ -4037,7 +4052,12 @@ class SwiftGenerator {
     if (info.parameters.isEmpty) return;
     buffer.writeln();
     for (final param in info.parameters) {
-      _writeParameter(buffer, param, nativeRichTypes: nativeRichTypes);
+      _writeParameter(
+        buffer,
+        param,
+        nativeRichTypes: nativeRichTypes,
+        nativeCollections: _usesNativeCollections(info, nativeRichTypes),
+      );
     }
   }
 
