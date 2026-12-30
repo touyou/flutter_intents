@@ -1,6 +1,8 @@
 ## Unreleased
 
 - iOS: `AppIntentsBridge` gained `DartDate.parse(_:)`, which generated Swift calls to read a `DateTime` written with `toIso8601String()`.
+- iOS: onscreen awareness reaches Siri now (#56). `setOnscreenEntity` sets the entity on the `NSUserActivity` (iOS 18.2+), and the new `OnscreenEntityRegion` widget (or `AppIntents().setOnscreenEntities`) reports the entities of a list and where they are (iOS 18.4+). Regenerate your Swift and call the generated `registerOnscreenEntities()` in `AppDelegate`.
+  - **Breaking**: `AppIntentsPlugin.onscreenEntityBinder` is gone. Remove your assignment; `registerOnscreenEntities()` replaces it.
 - iOS: `AppIntentsBridge` gained `FlutterBridge.invokeNative(intent:params:)`, which generated Swift calls for Swift-implemented intents. It runs a handler registered with `registerHandler` and never falls back to Flutter (#227).
 
 ## 0.23.0

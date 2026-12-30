@@ -301,6 +301,20 @@ struct TaskEntitySpecQuery: EntityQuery {
     }
 }
 
+/// Lets Siri resolve "this" to the entity Dart passes to `setOnscreenEntity`.
+/// Call it once at startup, from AppDelegate.
+@available(iOS 17.0, *)
+func registerOnscreenEntities() {
+    AppIntentsPlugin.onscreenEntityResolver = { entityIdentifier, id in
+        switch entityIdentifier {
+        case "com.example.taskapp.TaskEntity":
+            return EntityIdentifier(for: TaskEntitySpec.self, identifier: id)
+        default:
+            return nil
+        }
+    }
+}
+
 @available(iOS 17.0, *)
 struct AppShortcuts: AppShortcutsProvider {
     @AppShortcutsBuilder

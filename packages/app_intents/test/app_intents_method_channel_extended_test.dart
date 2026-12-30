@@ -321,6 +321,38 @@ void main() {
     });
   });
 
+  group('MethodChannelAppIntents - setOnscreenEntities (#56)', () {
+    test('sends each entity with its bounds', () async {
+      await platform.setOnscreenEntities(const [
+        OnscreenEntity(
+          entityIdentifier: 'com.example.TaskEntity',
+          entityId: 't1',
+          bounds: Rect.fromLTWH(1, 2, 30, 40),
+          isSelected: true,
+        ),
+      ]);
+
+      expect(methodCalls.single.method, 'setOnscreenEntities');
+      expect(methodCalls.single.arguments, {
+        'entities': [
+          {
+            'entityIdentifier': 'com.example.TaskEntity',
+            'entityId': 't1',
+            'bounds': [1.0, 2.0, 30.0, 40.0],
+            'isSelected': true,
+          },
+        ],
+      });
+    });
+
+    test('is a no-op when the platform has no implementation', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+
+      await expectLater(platform.setOnscreenEntities(const []), completes);
+    });
+  });
+
   group('MethodChannelAppIntents - updateAppShortcutParameters (#149)', () {
     test('invokes the native method', () async {
       await platform.updateAppShortcutParameters();

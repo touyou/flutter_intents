@@ -5,6 +5,7 @@
 library;
 
 export 'src/models/models.dart';
+export 'src/widgets/onscreen_entity_region.dart';
 export 'app_intents_platform_interface.dart' show AppIntentsPlatform;
 export 'app_intents_method_channel.dart'
     show
@@ -308,10 +309,14 @@ class AppIntents {
     return AppIntentsPlatform.instance.donateIntent(identifier, params);
   }
 
-  /// Binds the on-screen entity to the current `NSUserActivity` so Siri can
-  /// resolve "this" to it (#56). Call as the user navigates; pass the entity
-  /// *type* identifier and instance [entityId]. iOS-only; a no-op elsewhere.
+  /// Tells Siri which entity the current screen shows, so it can resolve
+  /// "this" (#56). For a screen about one entity: call it when the screen
+  /// opens, with the `@EntitySpec` identifier and the entity's id, and
+  /// [clearOnscreenEntity] when it closes. For a list, wrap the rows in
+  /// [OnscreenEntityRegion] instead.
   ///
+  /// iOS 18.2+; a no-op elsewhere. Needs the generated
+  /// `registerOnscreenEntities()` in AppDelegate.
   /// See `docs/adr/0004-onscreen-awareness-feasibility.md`.
   Future<void> setOnscreenEntity(
     String entityIdentifier,
@@ -328,6 +333,14 @@ class AppIntents {
   /// Clears the onscreen entity association set by [setOnscreenEntity] (#56).
   Future<void> clearOnscreenEntity() {
     return AppIntentsPlatform.instance.clearOnscreenEntity();
+  }
+
+  /// Replaces the entities Siri can find by their place on screen (#56).
+  ///
+  /// [OnscreenEntityRegion] calls this for you. Use one or the other: each call
+  /// replaces the whole list. iOS 18.4+; a no-op elsewhere.
+  Future<void> setOnscreenEntities(List<OnscreenEntity> entities) {
+    return AppIntentsPlatform.instance.setOnscreenEntities(entities);
   }
 
   /// Refreshes the parameters of the app's App Shortcuts (#149).

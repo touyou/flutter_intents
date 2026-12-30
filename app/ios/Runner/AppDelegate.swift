@@ -17,6 +17,7 @@ import AppIntentsBridge
 
     // Wire FlutterBridge to AppIntentsPlugin for intent execution
     if #available(iOS 17.0, *) {
+      registerOnscreenEntities()
       Self.setupFlutterBridgeExecutorsIfNeeded()
     }
   }

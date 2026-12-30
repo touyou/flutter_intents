@@ -75,7 +75,7 @@ Xcode 27 RC と安定版 Xcode 26.6（**iOS 26.5** SDK）を突き合わせた�
 | [0001](0001-intent-value-query-bridge.md) | #51 | IntentValueQuery ブリッジ（構造化検索・inbound） | 中（生成コード側） | — |
 | [0002](0002-cross-app-entity-sharing.md) | #54 | アプリ間エンティティ共有（export / import） | 中〜高 | export: 単独 / import: 0001 |
 | [0003](0003-donations-and-discovery.md) | #55残 | ドネーションと発見性（RelevantEntities / IntentDonationManager / SyncableEntity） | 高（本体侵入） | — |
-| [0004](0004-onscreen-awareness-feasibility.md) | #56 | オンスクリーン認識・スニペットビューの実現可能性 | 調査（GO/NO-GO） | — |
+| [0004](0004-onscreen-awareness-feasibility.md) | #56 | オンスクリーン認識（画面単位・リストの項目単位）・スニペットビューの実現可能性 | 調査 + 実装 | — |
 | [0005](0005-widget-extension-entity-access.md) | #97 / #98 | App Extension からのエンティティ参照と WidgetConfigurationIntent codegen | 中 | #26 |
 | [0006](0006-dual-text-result-dialog.md) | #59 | 読み上げ/画面表示を分けた結果ダイアログ（`IntentDialog(full:supporting:)`） | 低（純 codegen・非 experimental） | — |
 | [0007](0007-declarative-snippet-view.md) | #56 | 宣言的スニペットビュー（`ShowsSnippetView`） | 中（codegen + ハンドラ戻り値の配線） | 0004 |
