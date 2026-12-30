@@ -1540,9 +1540,11 @@ iOS 27.3 SDK で追加されました。
 - `@IntentSpec(tool: true)` は、iOS / macOS / visionOS 27.3 で
   `extension <Intent>: ToolIntent {}` を足します（watchOS / tvOS は対象外）。構造体
   そのものは変わらないので、ほかの環境では普通の Intent として動きます。FlutterBridge
-  （バックグラウンド）モードが必要です。`schema` とは併用できません。主要ドメインの
-  スキーマと `ToolIntent` を組み合わせると、ターゲットの App Intents メタデータが
-  ビルドで落ちるためです。[Siri AI: ツールと app skills](#siri-ai-ツールと-app-skills)
+  （バックグラウンド）モードが必要です。`schema` と併用できるのは、Siri が自分では
+  呼ばないもの（`books` / `browser` / `files` / `journal` / `presentation` / `reader` /
+  `spreadsheet` / `whiteboard` / `wordProcessor`）だけです。ほかのスキーマと組み合わせると
+  ターゲットの App Intents メタデータがビルドで落ちるので、生成時のエラーになります。
+  [Siri AI: ツールと app skills](#siri-ai-ツールと-app-skills)
   も見てください。
 - `@EntityProperty(description:)` を付けると、そのエンティティは iOS 27.3 以降になります。
   [エンティティのプロパティの説明文](#エンティティのプロパティの説明文)を見てください。
@@ -1577,6 +1579,23 @@ Siri は文章を手がかりにツールを選び、値を埋めます。アプ
   本人が始めるべき操作はツールにしない。
 - 自分のエンティティを探すだけのツールは作らない。Siri は Spotlight（`indexed: true`）や
   `enumerable: true` から自分で探します。
+
+Xcode 27.3 には、ビルドしたアプリを読んで、説明のないパラメータのように Siri が迷う文章を
+教えてくれるツールがあります:
+
+```bash
+flutter build ios --simulator
+xcrun sirimetadataanalyzer build/ios/iphonesimulator/Runner.app
+```
+
+`--language ja` を付けると翻訳した文章を調べます。英語だけを見る決まりもあるので、付けない
+ほうも実行してください。知らせるだけで、指摘があっても CI は
+失敗しません。`--format json` の出力を使えば自分で判定できます。
+
+依頼に対して Siri が実際に何をするかは、Apple の
+[Siri Evaluations](https://developer.apple.com/documentation/sirievaluations) で会話の台本を
+実機に流して確かめられます。生成される Intent とエンティティは普通の Swift の型なので、
+Apple の手順がそのまま使えます。
 
 #### エンティティのプロパティの説明文
 

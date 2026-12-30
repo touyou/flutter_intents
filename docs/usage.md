@@ -1576,9 +1576,11 @@ to set.
 - `@IntentSpec(tool: true)` adds `extension <Intent>: ToolIntent {}` on iOS,
   macOS and visionOS 27.3 (not watchOS or tvOS). The struct itself is
   unchanged, so it keeps working as a normal intent everywhere. It needs the
-  FlutterBridge (background) mode, and it is rejected with `schema`: combining
-  a primary-domain schema with `ToolIntent` makes the build drop the target's
-  App Intents metadata. See
+  FlutterBridge (background) mode. With `schema` it works only for schemas that
+  Siri does not call itself (`books`, `browser`, `files`, `journal`,
+  `presentation`, `reader`, `spreadsheet`, `whiteboard` and `wordProcessor`);
+  others are rejected, because the build would drop the target's App Intents
+  metadata. See
   [Siri AI: tools and app skills](#siri-ai-tools-and-app-skills).
 - `@EntityProperty(description:)` moves its entity to iOS 27.3. See
   [Describing entity properties](#describing-entity-properties).
@@ -1615,6 +1617,24 @@ not know your app:
   as paying.
 - Don't add a tool just to look up your entities. Siri finds them itself through
   Spotlight (`indexed: true`) or `enumerable: true`.
+
+Xcode 27.3 has a tool that reads a built app and says which texts Siri will have
+trouble with, such as a parameter with no description:
+
+```bash
+flutter build ios --simulator
+xcrun sirimetadataanalyzer build/ios/iphonesimulator/Runner.app
+```
+
+Add `--language ja` to check a translation as well; some rules look at English
+only, so run it both ways. It only reports, so it does not fail
+a CI job on its findings; `--format json` gives you something to test.
+
+To see what Siri really does with a request, run scripted conversations on a
+device with Apple's
+[Siri Evaluations](https://developer.apple.com/documentation/sirievaluations).
+The generated intents and entities are ordinary Swift types, so Apple's guide
+applies as it is.
 
 #### Describing entity properties
 

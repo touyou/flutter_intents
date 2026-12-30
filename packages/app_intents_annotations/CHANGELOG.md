@@ -1,5 +1,6 @@
 ## Unreleased
 
+- `AppSchemaDomain` gained `files` and `presentation`.
 - `@GenerableEntitySpec`: a class Siri fills in from what a person says, as an intent parameter (27.3 SDK, experimental, #200).
 - `@EntityProperty(description:)`: what a property holds, for Siri AI (27.3 SDK, experimental, #200).
 - `@IntentSpec(searchKeywords:)`: extra words the Shortcuts editor (and Siri, for tools) can match the intent by (#200).
