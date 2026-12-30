@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use, unnecessary_non_null_assertion
 import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/type.dart';
 import 'package:source_gen/source_gen.dart';
 
 import '../models/generable_info.dart';
@@ -26,6 +27,20 @@ const _intentParamChecker = TypeChecker.fromUrl(
 class IntentAnalyzer {
   /// Creates a new [IntentAnalyzer].
   const IntentAnalyzer();
+
+  /// The App Schema domains that support Shortcuts but not Siri, which Apple's
+  /// documentation lists under "Shortcuts-specific domains".
+  static const _shortcutsOnlySchemaDomains = {
+    'books',
+    'browser',
+    'files',
+    'journal',
+    'presentation',
+    'reader',
+    'spreadsheet',
+    'whiteboard',
+    'wordProcessor',
+  };
 
   /// Checks if the given [element] has an @IntentSpec annotation.
   bool hasIntentSpecAnnotation(ClassElement element) {
@@ -147,12 +162,15 @@ class IntentAnalyzer {
         element: element,
       );
     }
-    if (tool && schema != null) {
+    if (tool &&
+        schema != null &&
+        !_shortcutsOnlySchemaDomains.contains(schema.split('.').first)) {
       throw InvalidGenerationSourceError(
-        '@IntentSpec(tool: true) cannot be combined with "schema". ToolIntent '
-        'on a primary-domain schema intent is a build error that drops the '
-        "target's whole App Intents metadata, and Siri already handles schema "
-        'intents.',
+        '@IntentSpec(tool: true) cannot be combined with schema: "$schema". '
+        'Siri already calls intents with this schema, and ToolIntent on one is '
+        "a build error that drops the target's whole App Intents metadata. "
+        'Only schemas that Siri does not call can be tools: '
+        '${_shortcutsOnlySchemaDomains.join(', ')}.',
         element: element,
       );
     }
@@ -552,10 +570,20 @@ class IntentAnalyzer {
   }
 
   GenerableInfo? _resolveGenerable(FieldElement field) {
+    const analyzer = GenerableAnalyzer();
+    if (field.type case InterfaceType(
+      isDartCoreList: true,
+      typeArguments: [InterfaceType(element: final ClassElement item)],
+    ) when analyzer.hasGenerableSpecAnnotation(item)) {
+      throw InvalidGenerationSourceError(
+        '@IntentParam "${field.name}" is a list of `${item.name}`. A list of '
+        'generable entities can only be a property of another one: wrap it in '
+        'a @GenerableEntitySpec class.',
+        element: field,
+      );
+    }
     final typeElement = field.type.element;
-    return typeElement is ClassElement
-        ? const GenerableAnalyzer().analyze(typeElement)
-        : null;
+    return typeElement is ClassElement ? analyzer.analyze(typeElement) : null;
   }
 
   /// Resolves the union (#53) when [field]'s type is a `@UnionValueSpec`

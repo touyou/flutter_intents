@@ -139,6 +139,11 @@ class MockAppIntentsPlatform
   }
 
   @override
+  Future<void> setOnscreenEntities(List<OnscreenEntity> entities) async {
+    onscreenCalls.add({'entities': entities});
+  }
+
+  @override
   Stream<IntentExecutionRequest> get onIntentExecution =>
       Stream<IntentExecutionRequest>.empty();
 

@@ -402,6 +402,10 @@ if #available(iOS 17.0, *) {
       return try await plugin.getSuggestedEntitiesAsync(entityIdentifier: entityIdentifier)
     }
 
+    // Only when you tell Siri what is on screen. See "Onscreen entity
+    // awareness" below.
+    registerOnscreenEntities()
+
     // Only when you declare @AppShortcutsProvider: lets the system fetch the
     // shortcut parameters now and after every entity cache write. Without it,
     // a phrase with an entity parameter never appears. See "Shortcuts with an
@@ -1605,9 +1609,11 @@ to set.
 - `@IntentSpec(tool: true)` adds `extension <Intent>: ToolIntent {}` on iOS,
   macOS and visionOS 27.3 (not watchOS or tvOS). The struct itself is
   unchanged, so it keeps working as a normal intent everywhere. It needs the
-  FlutterBridge (background) mode, and it is rejected with `schema`: combining
-  a primary-domain schema with `ToolIntent` makes the build drop the target's
-  App Intents metadata. See
+  FlutterBridge (background) mode. With `schema` it works only for schemas that
+  Siri does not call itself (`books`, `browser`, `files`, `journal`,
+  `presentation`, `reader`, `spreadsheet`, `whiteboard` and `wordProcessor`);
+  others are rejected, because the build would drop the target's App Intents
+  metadata. See
   [Siri AI: tools and app skills](#siri-ai-tools-and-app-skills).
 - `@EntityProperty(description:)` moves its entity to iOS 27.3. See
   [Describing entity properties](#describing-entity-properties).
@@ -1646,6 +1652,24 @@ not know your app:
   as paying.
 - Don't add a tool just to look up your entities. Siri finds them itself through
   Spotlight (`indexed: true`) or `enumerable: true`.
+
+Xcode 27.3 has a tool that reads a built app and says which texts Siri will have
+trouble with, such as a parameter with no description:
+
+```bash
+flutter build ios --simulator
+xcrun sirimetadataanalyzer build/ios/iphonesimulator/Runner.app
+```
+
+Add `--language ja` to check a translation as well; some rules look at English
+only, so run it both ways. It only reports, so it does not fail
+a CI job on its findings; `--format json` gives you something to test.
+
+To see what Siri really does with a request, run scripted conversations on a
+device with Apple's
+[Siri Evaluations](https://developer.apple.com/documentation/sirievaluations).
+The generated intents and entities are ordinary Swift types, so Apple's guide
+applies as it is.
 
 #### Describing entity properties
 
@@ -1711,14 +1735,17 @@ class SearchFlightsIntent extends IntentSpecBase {
 The handler receives a `FlightSearch`. The generated `flightSearchFromMap` builds
 it through the unnamed constructor, with one named argument per property. If the
 class and the intent are in different files, give the class's file a `part`
-directive too, and import it from the intent's file.
+directive too, and import it from the intent's file. The same goes for a nested
+class in a file of its own: import it from the file of the class that holds it.
 
 - Use it for values that exist only in the request. For something your app
   already stores, take an `@EntitySpec` entity, so Siri looks it up instead of
   making it up.
 - Every `@EntityProperty` needs a `description`. The type is `String`, `int`,
-  `double`, `bool`, `DateTime` or an `@EnumSpec` enum, nullable or not. Lists,
-  nested generable classes and `@EntitySpec` entities are not supported yet.
+  `double`, `bool`, `DateTime`, an `@EnumSpec` enum, another
+  `@GenerableEntitySpec` class, or a `List` of one of them, nullable or not. A
+  class cannot contain itself, and `@EntitySpec` entities are not supported:
+  take them as their own `@IntentParam`.
 - Siri can get a value wrong. Check it in the handler, as you would any input.
 - The intent has to use the FlutterBridge (background) mode.
 - With `--experimental=generable`, a build with `APP_INTENTS_WWDC26` set and the
@@ -1778,37 +1805,80 @@ only, not in the Simulator. Details:
 ### App Schema (#49) — using the catalog
 
 Pass a schema so Siri/Apple Intelligence understands your entity/intent in a
-known vocabulary. The library ships a typed catalog so you don't hand-write
-magic strings:
+known vocabulary:
 
 ```dart
-import 'package:app_intents_annotations/app_intents_annotations.dart';
-
 @EntitySpec(
-  identifier: 'com.example.app.MessageEntity',
-  title: 'Message',
-  pluralTitle: 'Messages',
-  schema: AppSchemas.messages.message, // == 'messages.message'
+  identifier: 'com.example.app.BoardEntity',
+  title: 'Board',
+  pluralTitle: 'Boards',
+  schema: 'whiteboard.board',
+  indexed: true, // see "Searchable entities" below
 )
-class MessageEntitySpec extends EntitySpecBase<Message> { /* ... */ }
+class BoardEntitySpec extends EntitySpecBase<Board> {
+  @EntityId()
+  final String id;
+
+  @EntityTitle()
+  final String title;
+
+  @EntityProperty(title: 'Created')
+  final DateTime creationDate;
+
+  @EntityProperty(title: 'Modified')
+  final DateTime lastModificationDate;
+
+  BoardEntitySpec({
+    required this.id,
+    required this.title,
+    required this.creationDate,
+    required this.lastModificationDate,
+  });
+}
 
 @IntentSpec(
-  identifier: 'com.example.app.sendMessage',
-  title: 'Send Message',
-  schema: AppSchemas.messages.sendMessage,
+  identifier: 'com.example.app.renameBoard',
+  title: 'Rename Board',
+  schema: 'whiteboard.updateBoard',
 )
-class SendMessageIntentSpec extends IntentSpecBase { /* ... */ }
+class RenameBoardIntentSpec extends IntentSpecBase {
+  @IntentParam(title: 'Board', entityType: 'BoardEntitySpec')
+  final String target;
+
+  @IntentParam(title: 'Title', isOptional: true)
+  final String? title;
+
+  RenameBoardIntentSpec({required this.target, this.title});
+}
 ```
 
-- `AppSchemaDomain` enumerates the known iOS 27 domains (`messages`, `mail`,
-  `photos`, `calendar`, `maps`, `imageGeneration`, `visualIntelligence`, …).
-- `AppSchemas.<domain>.<schema>` exposes verified identifiers (currently
-  `messages`, `mail`, `photos`, `system`, `video`; more added over time).
-  `video` (iOS / tvOS / visionOS 27.3) is compiled only against a 27.3 SDK;
-  see [Features that need the 27.3 SDK](#features-that-need-the-273-sdk).
-- The catalog is **not exhaustive** — the system matches by raw string, so any
-  `'domain.schema'` value works. For a schema the catalog doesn't name yet:
-  `schema: AppSchemas.of(AppSchemaDomain.calendar, 'event')` → `'calendar.event'`.
+The field names are the schema's, not yours to choose. Each schema has a page in
+[Apple's documentation](https://developer.apple.com/documentation/appintents/app-schema-domains)
+that lists the properties or parameters it asks for. With the `app-schema`
+feature on, `generate_swift` compares your declaration with a copy of those lists and prints a warning that names what
+is missing. Take it seriously: Swift compiles without the missing member, and the
+build stops only at its last step, when Xcode exports the App Intents metadata
+(`Missing required property 'title' from AppSchemaEntity 'video.movie'`).
+
+- **Every member counts, optional ones too.** An optional property may be empty,
+  but it has to be declared, and it has to be nullable exactly where the schema's
+  is. An entity may add properties of its own; an intent may add only optional
+  parameters.
+- **Searchable entities**: an entity with a schema that an intent with a schema
+  takes needs `indexed: true` or `valueQuery: true`, so Siri can find it by name.
+  `enumerable: true` is not enough.
+- The cases of an enum or a union are not compared.
+- Many schemas ask for something this package cannot generate yet: a list of
+  text or files, `AttributedString`, a person, an entity property that holds
+  another entity, or an intent that returns a value. The warning says "not
+  supported by this package" for those. Leave `schema:` off until then; the intent still works in
+  Shortcuts.
+- `AppSchemas.<domain>.<schema>` names the common ones in `messages`, `mail`,
+  `photos`, `system` and `video`, and any `'domain.schema'` string works. Being
+  in the catalog says that the name is right, not that the schema can be
+  satisfied today: `messages.message` and most of `video` cannot.
+- `video` (iOS / tvOS / visionOS 27.3) is compiled only against a 27.3 SDK; see
+  [Features that need the 27.3 SDK](#features-that-need-the-273-sdk).
 
 #### iOS 17 → iOS 27 schema renames
 
@@ -1819,15 +1889,6 @@ the older identifier yourself.
 | iOS 17 raw string | iOS 27 catalog accessor                |
 |-------------------|----------------------------------------|
 | `system.search`   | `AppSchemas.system.searchInApp`        |
-
-```dart
-@IntentSpec(
-  identifier: 'com.example.app.search',
-  title: 'Search',
-  schema: AppSchemas.system.searchInApp, // == 'system.searchInApp' (iOS 27)
-)
-class SearchInAppIntentSpec extends IntentSpecBase { /* ... */ }
-```
 
 ### Cross-app entity export (#54)
 
@@ -2076,22 +2137,49 @@ existing query path (which is what reaches Dart) and hands the result to
 
 ### Onscreen entity awareness (#56)
 
-Bind the primary entity shown on screen to an `NSUserActivity` so Siri can
-resolve "this". Call as the user navigates:
+Tell Siri which entities your screen shows, so that "this" or "the second one"
+finds them. It uses stable APIs (iOS 18.2 / 18.4), so it needs no experimental
+flag. Call the generated registration once in `AppDelegate`:
 
-```dart
-await AppIntents().setOnscreenEntity(
-  'com.example.app.TaskEntity', task.id, title: task.title,
-);
-// when leaving the screen:
-await AppIntents().clearOnscreenEntity();
+```swift
+if #available(iOS 17.0, *) {
+  registerOnscreenEntities()
+}
 ```
 
-This scaffold uses stable APIs (`becomeCurrent` / `targetContentIdentifier`).
-The iOS 26+ `appEntityIdentifier` AppEntity association needs the concrete
-entity type and is wired in `AppDelegate` (see native wiring); on-device
-verification is recommended before relying on it. Per-view annotation
-(`.appEntityIdentifier`) is **not supported** for Flutter (no SwiftUI view tree).
+Then wrap what shows an entity: each item of a list or grid, or the whole body of
+a screen about one entity. The package reports what is visible and where, also
+while someone scrolls or changes screens.
+
+```dart
+OnscreenEntityRegion(
+  entityIdentifier: 'com.example.app.TaskEntity',
+  entityId: task.id,
+  isSelected: task.id == selectedId,
+  child: TaskTile(task: task),
+)
+```
+
+Flutter draws everything in one view, so this uses the API Apple has for views
+with custom drawing,
+[`appEntityUIElementProvider`](https://developer.apple.com/documentation/uikit/uiview/appentityuielementprovider).
+If you track positions yourself, call `AppIntents().setOnscreenEntities([...])`
+instead of using the widget.
+
+`AppIntents().setOnscreenEntity(type, id, title:)` puts one entity on an
+`NSUserActivity` instead. It works from iOS 18.2, but does not follow your
+routes: set it each time the screen comes to the front, and call
+`clearOnscreenEntity()` only when no other screen has set one since.
+
+- Only what can be seen is reported. For "share the selected ones" with selected
+  items scrolled away, report them yourself with `setOnscreenEntities`. That
+  replaces the whole list, so don't mix it with `OnscreenEntityRegion` on the same
+  screen.
+- Siri looks the entity up with its query, so the entity needs a query that can
+  answer for that id.
+- An entity with a dual identifier (`@EntityStableId`) is not reported when the
+  `donation` feature is on.
+- Siri resolving "this" has not been confirmed on a device yet.
 
 ### Native wiring for experimental bridges
 
@@ -2153,14 +2241,6 @@ AppIntentsPlugin.intentDonationForwarder = { id, params in
 // Register each intent's generated donator (one call per donatable intent):
 if #available(iOS 17.0, *) {
   registerCreateTaskIntentSpecDonator()
-}
-
-// #56 onscreen association: set appEntityIdentifier from the concrete entity type.
-if #available(iOS 26.0, *) {
-  AppIntentsPlugin.onscreenEntityBinder = { activity, entityIdentifier, entityId in
-    // Map entityIdentifier → your concrete AppEntity type, then:
-    // activity.appEntityIdentifier = EntityIdentifier(for: SongEntity.self, identifier: entityId)
-  }
 }
 #endif
 ```

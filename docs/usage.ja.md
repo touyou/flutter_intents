@@ -385,6 +385,9 @@ if #available(iOS 17.0, *) {
       return try await plugin.getSuggestedEntitiesAsync(entityIdentifier: entityIdentifier)
     }
 
+    // 画面のエンティティを Siri に伝える場合のみ（後述「オンスクリーン認識」参照）。
+    registerOnscreenEntities()
+
     // @AppShortcutsProvider を宣言している場合のみ。ショートカットのパラメータを
     // 今すぐ、そしてエンティティキャッシュへの書き込みのたびに取得させる。これがないと
     // エンティティパラメータを含むフレーズは表示されない（後述「エンティティパラメータを
@@ -1569,9 +1572,11 @@ Conditions**（Swift フラグ）に `APP_INTENTS_WWDC26` を追加します。�
 - `@IntentSpec(tool: true)` は、iOS / macOS / visionOS 27.3 で
   `extension <Intent>: ToolIntent {}` を足します（watchOS / tvOS は対象外）。構造体
   そのものは変わらないので、ほかの環境では普通の Intent として動きます。FlutterBridge
-  （バックグラウンド）モードが必要です。`schema` とは併用できません。主要ドメインの
-  スキーマと `ToolIntent` を組み合わせると、ターゲットの App Intents メタデータが
-  ビルドで落ちるためです。[Siri AI: ツールと app skills](#siri-ai-ツールと-app-skills)
+  （バックグラウンド）モードが必要です。`schema` と併用できるのは、Siri が自分では
+  呼ばないもの（`books` / `browser` / `files` / `journal` / `presentation` / `reader` /
+  `spreadsheet` / `whiteboard` / `wordProcessor`）だけです。ほかのスキーマと組み合わせると
+  ターゲットの App Intents メタデータがビルドで落ちるので、生成時のエラーになります。
+  [Siri AI: ツールと app skills](#siri-ai-ツールと-app-skills)
   も見てください。
 - `@EntityProperty(description:)` を付けると、そのエンティティは iOS 27.3 以降になります。
   [エンティティのプロパティの説明文](#エンティティのプロパティの説明文)を見てください。
@@ -1608,6 +1613,23 @@ Siri は文章を手がかりにツールを選び、値を埋めます。アプ
   本人が始めるべき操作はツールにしない。
 - 自分のエンティティを探すだけのツールは作らない。Siri は Spotlight（`indexed: true`）や
   `enumerable: true` から自分で探します。
+
+Xcode 27.3 には、ビルドしたアプリを読んで、説明のないパラメータのように Siri が迷う文章を
+教えてくれるツールがあります:
+
+```bash
+flutter build ios --simulator
+xcrun sirimetadataanalyzer build/ios/iphonesimulator/Runner.app
+```
+
+`--language ja` を付けると翻訳した文章を調べます。英語だけを見る決まりもあるので、付けない
+ほうも実行してください。知らせるだけで、指摘があっても CI は
+失敗しません。`--format json` の出力を使えば自分で判定できます。
+
+依頼に対して Siri が実際に何をするかは、Apple の
+[Siri Evaluations](https://developer.apple.com/documentation/sirievaluations) で会話の台本を
+実機に流して確かめられます。生成される Intent とエンティティは普通の Swift の型なので、
+Apple の手順がそのまま使えます。
 
 #### エンティティのプロパティの説明文
 
@@ -1672,13 +1694,15 @@ class SearchFlightsIntent extends IntentSpecBase {
 ハンドラーには `FlightSearch` が届きます。生成される `flightSearchFromMap` が、名前なし
 コンストラクターにプロパティごとの名前付き引数を渡して組み立てます。クラスと Intent を
 別のファイルに置くときは、クラスのファイルにも `part` を書き、Intent のファイルから
-import してください。
+import してください。入れ子のクラスを別のファイルに置くときも同じで、それを持つクラスの
+ファイルから import します。
 
 - 依頼の中にしかない値に使います。アプリがすでに持っているものは `@EntitySpec` の
   エンティティで受け取ると、Siri が値を作らずに探してくれます。
 - `@EntityProperty` にはすべて `description` が要ります。型は `String` / `int` / `double` /
-  `bool` / `DateTime` / `@EnumSpec` の enum で、null 許容にもできます。リスト、generable の
-  入れ子、`@EntitySpec` のエンティティにはまだ対応していません。
+  `bool` / `DateTime` / `@EnumSpec` の enum、別の `@GenerableEntitySpec` のクラス、または
+  そのどれかの `List` で、null 許容にもできます。自分自身を含むクラスは作れません。
+  `@EntitySpec` のエンティティは使えないので、それだけの `@IntentParam` として受け取ります。
 - Siri が値を間違えることもあります。ほかの入力と同じように、ハンドラーで確かめてください。
 - Intent は FlutterBridge（バックグラウンド）モードにします。
 - `--experimental=generable` を付け、`APP_INTENTS_WWDC26` を設定して 27.3 SDK でビルド
@@ -1736,34 +1760,77 @@ and finish by reading the plan back.
 ### App Schema (#49) — カタログの利用
 
 スキーマを渡すと、Siri/Apple Intelligence が既知の語彙でエンティティ/インテントを理解
-します。ライブラリは型付きカタログを同梱しており、マジック文字列を手書きせずに済みます:
+します:
 
 ```dart
-import 'package:app_intents_annotations/app_intents_annotations.dart';
-
 @EntitySpec(
-  identifier: 'com.example.app.MessageEntity',
-  title: 'Message',
-  pluralTitle: 'Messages',
-  schema: AppSchemas.messages.message, // == 'messages.message'
+  identifier: 'com.example.app.BoardEntity',
+  title: 'Board',
+  pluralTitle: 'Boards',
+  schema: 'whiteboard.board',
+  indexed: true, // 下の「検索できるエンティティ」を参照
 )
-class MessageEntitySpec extends EntitySpecBase<Message> { /* ... */ }
+class BoardEntitySpec extends EntitySpecBase<Board> {
+  @EntityId()
+  final String id;
+
+  @EntityTitle()
+  final String title;
+
+  @EntityProperty(title: 'Created')
+  final DateTime creationDate;
+
+  @EntityProperty(title: 'Modified')
+  final DateTime lastModificationDate;
+
+  BoardEntitySpec({
+    required this.id,
+    required this.title,
+    required this.creationDate,
+    required this.lastModificationDate,
+  });
+}
 
 @IntentSpec(
-  identifier: 'com.example.app.sendMessage',
-  title: 'Send Message',
-  schema: AppSchemas.messages.sendMessage,
+  identifier: 'com.example.app.renameBoard',
+  title: 'Rename Board',
+  schema: 'whiteboard.updateBoard',
 )
-class SendMessageIntentSpec extends IntentSpecBase { /* ... */ }
+class RenameBoardIntentSpec extends IntentSpecBase {
+  @IntentParam(title: 'Board', entityType: 'BoardEntitySpec')
+  final String target;
+
+  @IntentParam(title: 'Title', isOptional: true)
+  final String? title;
+
+  RenameBoardIntentSpec({required this.target, this.title});
+}
 ```
 
-- `AppSchemaDomain` は iOS 27 の既知ドメインを列挙（`messages`, `mail`, `photos`,
-  `calendar`, `maps`, `imageGeneration`, `visualIntelligence` など）。
-- `AppSchemas.<domain>.<schema>` は検証済み識別子を公開（現状 `messages` / `mail` /
-  `photos`、順次拡充）。
-- カタログは**非網羅**です — システムは生文字列で照合するため、任意の `'domain.schema'`
-  が使えます。未収録のスキーマは
-  `schema: AppSchemas.of(AppSchemaDomain.calendar, 'event')` → `'calendar.event'`。
+フィールドの名前は自由に決めるものではなく、スキーマに合わせます。求められるプロパティや
+パラメータは、スキーマごとの
+[Apple のページ](https://developer.apple.com/documentation/appintents/app-schema-domains)に
+載っています。`app-schema` を有効にすると、`generate_swift` はその一覧の写しと宣言を見比べて、足りないものを名前つきで
+警告します。足りなくても Swift のコンパイルは通り、ビルドの最後、Xcode が App Intents の
+メタデータを書き出すところで初めて止まるので、警告が出たら直してください
+（`Missing required property 'title' from AppSchemaEntity 'video.movie'`）。
+
+- **省略できる項目も含めて、全部を宣言します。** 値は空でもかまいませんが、宣言は必要で、
+  null を許すかどうかもスキーマと同じにします。エンティティには独自のプロパティを足せます。
+  Intent に足せるのは、省略できるパラメータだけです。
+- **検索できるエンティティ**: スキーマつきの Intent が受け取る、スキーマつきのエンティティには、
+  Siri が名前で探せるように `indexed: true` か `valueQuery: true` が必要です。
+  `enumerable: true` だけでは足りません。
+- enum と union のケースは見比べません。
+- このパッケージがまだ生成できないものを求めるスキーマも多くあります。文字やファイルの
+  リスト、`AttributedString`、人物、ほかのエンティティを持つプロパティ、値を返す Intent
+  などです。警告に「not supported by this package」と出たら、対応するまで `schema:` を
+  外してください。Intent はショートカットでそのまま使えます。
+- `AppSchemas.<domain>.<schema>` には `messages` / `mail` / `photos` / `system` / `video` の
+  主なものがあり、ほかも `'domain.schema'` の文字列で渡せます。カタログにあるのは名前が
+  正しいという意味で、いま満たせるとは限りません。`messages.message` と `video` の大半は
+  まだ満たせません。
+- `video`（iOS / tvOS / visionOS 27.3）は 27.3 SDK でだけコンパイルされます。
 
 ### アプリ間エンティティ export (#54)
 
@@ -2001,22 +2068,45 @@ AppIntents().registerValueQueryHandler(
 
 ### オンスクリーン認識 (#56)
 
-画面に表示中の主要エンティティを `NSUserActivity` に紐付け、Siri が「これ」を解決できる
-ようにします。画面遷移に合わせて呼びます:
+画面に出ているエンティティを Siri に伝え、「これ」「2 番目の」で見つけられるようにします。
+安定 API（iOS 18.2 / 18.4）を使うので、実験的フラグは要りません。生成される登録関数を
+`AppDelegate` で 1 回呼びます:
 
-```dart
-await AppIntents().setOnscreenEntity(
-  'com.example.app.TaskEntity', task.id, title: task.title,
-);
-// 画面を離れるとき:
-await AppIntents().clearOnscreenEntity();
+```swift
+if #available(iOS 17.0, *) {
+  registerOnscreenEntities()
+}
 ```
 
-このスキャフォルドは安定 API（`becomeCurrent` / `targetContentIdentifier`）を使います。
-iOS 26+ の `appEntityIdentifier` による AppEntity 関連付けは具体エンティティ型が必要で
-`AppDelegate` で配線します（ネイティブ配線参照）。依存する前に実機検証を推奨します。
-個別ビュー注釈（`.appEntityIdentifier`）は Flutter では**非対応**です（SwiftUI ビュー
-ツリーが無いため）。
+そのうえで、エンティティを見せている部分を包みます。リストやグリッドなら項目を 1 つずつ、
+1 つのエンティティの画面なら本文全体です。見えているものとその位置を、スクロール中や画面が
+変わったときもパッケージが伝えます。
+
+```dart
+OnscreenEntityRegion(
+  entityIdentifier: 'com.example.app.TaskEntity',
+  entityId: task.id,
+  isSelected: task.id == selectedId,
+  child: TaskTile(task: task),
+)
+```
+
+Flutter は全体を 1 つのビューに描くので、独自に描画するビューのための Apple の API
+[`appEntityUIElementProvider`](https://developer.apple.com/documentation/uikit/uiview/appentityuielementprovider)
+を使います。位置を自分で管理しているなら、ウィジェットの代わりに
+`AppIntents().setOnscreenEntities([...])` を呼びます。
+
+`AppIntents().setOnscreenEntity(type, id, title:)` は、1 つのエンティティを
+`NSUserActivity` に載せます。iOS 18.2 から使えますが、画面の移動には追従しません。その画面が
+前に出るたびに呼び、`clearOnscreenEntity()` は、あとから別の画面が設定していないときだけ
+呼びます。
+
+- 伝わるのは見えているものだけです。選択した項目がスクロールで隠れていても「選んだものを
+  共有して」に答えたいときは、`setOnscreenEntities` で自分で伝えます。一覧を丸ごと置き換える
+  ので、同じ画面で `OnscreenEntityRegion` と一緒には使わないでください。
+- Siri はエンティティをクエリで引くので、その id に答えられるクエリが必要です。
+- 二重の識別子（`@EntityStableId`）を持つエンティティは、`donation` を有効にすると伝わりません。
+- Siri が「これ」を解決することは、まだ実機で確かめていません。
 
 ### 実験的ブリッジのネイティブ配線
 
@@ -2065,14 +2155,6 @@ AppIntentsPlugin.relevantEntitiesDonationForwarder = { id, operation, entities, 
 // 各エンティティの生成 donator を登録（relevantEntities エンティティごとに1回）:
 if #available(iOS 27.0, *) {
   registerSongEntityRelevantEntitiesDonator()
-}
-
-// #56 オンスクリーン関連付け: 具体エンティティ型から appEntityIdentifier を設定。
-if #available(iOS 26.0, *) {
-  AppIntentsPlugin.onscreenEntityBinder = { activity, entityIdentifier, entityId in
-    // entityIdentifier を具体 AppEntity 型にマップしてから:
-    // activity.appEntityIdentifier = EntityIdentifier(for: SongEntity.self, identifier: entityId)
-  }
 }
 #endif
 ```

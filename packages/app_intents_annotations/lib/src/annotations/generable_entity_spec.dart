@@ -36,9 +36,10 @@
 /// ```
 ///
 /// Every `@EntityProperty` needs a `description`, because it is all Siri has to
-/// go on. A property is a `String`, `int`, `double`, `bool`, `DateTime` or an
-/// `@EnumSpec` enum, nullable or not. The unnamed constructor takes each one as
-/// a named parameter; the generated code calls it to build the value.
+/// go on. A property is a `String`, `int`, `double`, `bool`, `DateTime`, an
+/// `@EnumSpec` enum, another `@GenerableEntitySpec` class, or a `List` of one of
+/// them, nullable or not. The unnamed constructor takes each one as a named
+/// parameter; the generated code calls it to build the value.
 ///
 /// Generated as `@AppEntity(.generable)` behind the `generable` experimental
 /// feature, and as a plain `TransientAppEntity` otherwise. The intent has to use

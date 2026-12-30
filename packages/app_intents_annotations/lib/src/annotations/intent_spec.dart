@@ -172,9 +172,10 @@ class IntentSpec {
   ///
   /// Siri can call a tool whenever it can reach the app, so the intent must use
   /// the FlutterBridge (background) mode: `urlScheme` and
-  /// `supportedModes: IntentMode.foreground` are rejected. So is `schema`: a
-  /// primary-domain schema plus `ToolIntent` is a build error that drops the
-  /// target's whole App Intents metadata.
+  /// `supportedModes: IntentMode.foreground` are rejected. So is a [schema]
+  /// that Siri already calls, such as one in `messages`: Siri needs no tool
+  /// there, and the build would drop the target's App Intents metadata. A schema
+  /// that only Shortcuts uses, such as one in `journal`, works with it.
   ///
   /// Do not make search intents tools: Siri finds entities itself through the
   /// entity queries and Spotlight.
