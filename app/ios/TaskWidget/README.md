@@ -9,7 +9,7 @@ entity cache.
 |---|---|---|
 | `GeneratedIntents/GeneratedWidgetIntents.swift` | yes (`make widget-gen`) | `SelectTaskWidgetConfig` + cache-backed `AppEntity` / `EnumerableEntityQuery` |
 | `TaskWidget.swift` | no | Minimal `Widget` + `AppIntentTimelineProvider` + `WidgetBundle` |
-| `Info.plist`, `TaskWidget.entitlements` | no | Extension point + the `group.com.example.app` App Group |
+| `Info.plist`, `TaskWidget.entitlements`, `TaskWidget.xcconfig` | no | Extension point, the App Group (`APP_GROUP_IDENTIFIER`) and the signing settings shared with the app (see `app/README.md`) |
 
 Regenerate the first one with:
 
@@ -22,7 +22,7 @@ which runs:
 ```bash
 cd app && dart run app_intents_codegen:generate_widget_swift \
   -o ios/TaskWidget/GeneratedIntents \
-  --app-group group.com.example.app \
+  --app-group group.com.example.taskapp \
   --storage-identifier com.example.app
 ```
 

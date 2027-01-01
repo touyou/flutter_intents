@@ -54,7 +54,7 @@ swift-gen:
 widget-gen:
 	@cd app && dart run app_intents_codegen:generate_widget_swift \
 	  -o ios/TaskWidget/GeneratedIntents \
-	  --app-group group.com.example.app \
+	  --app-group group.com.example.taskapp \
 	  --storage-identifier com.example.app
 
 # Generate Kotlin code for Android AppFunctions

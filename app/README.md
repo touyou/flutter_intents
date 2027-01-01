@@ -36,6 +36,27 @@ make swift-gen        # regenerate iOS Swift (GeneratedAppIntents.swift)
 make kotlin-gen       # regenerate Android Kotlin (GeneratedAppFunctions.kt)
 ```
 
+### Running on your iPhone
+
+The Bundle ID and App Group in this repository are placeholders that Apple will not
+register for you. Sign the app with your own team by creating
+`ios/Flutter/Signing.local.xcconfig`, which Git ignores:
+
+```xcconfig
+DEVELOPMENT_TEAM = ABCDE12345
+APP_BUNDLE_IDENTIFIER = com.yourname.taskapp
+APP_GROUP_IDENTIFIER = group.com.yourname.taskapp
+```
+
+The app, the widget extension (`$(APP_BUNDLE_IDENTIFIER).TaskWidget`), both entitlements
+and the App Group passed to `AppIntentsPlugin.configure` in `AppDelegate.swift` all read
+these settings, so nothing tracked by Git changes. Leave the file out and the app builds
+with the defaults in `ios/Flutter/Signing.xcconfig`.
+
+The widget's task picker reads the App Group baked into
+`ios/TaskWidget/GeneratedIntents/GeneratedWidgetIntents.swift`, so with your own App Group
+it stays empty unless you regenerate that file with `--app-group` set to it.
+
 See [`docs/usage.md`](../docs/usage.md) for the full integration guide (iOS App Groups,
 AppDelegate wiring, Android AGP/KSP setup) and [`docs/architecture.md`](../docs/architecture.md)
 for the design rationale.
