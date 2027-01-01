@@ -7,11 +7,11 @@
 ```yaml
 # pubspec.yaml
 dependencies:
-  app_intents: ^0.23.0
-  app_intents_annotations: ^0.23.0
+  app_intents: ^0.24.0
+  app_intents_annotations: ^0.24.0
 
 dev_dependencies:
-  app_intents_codegen: ^0.23.0
+  app_intents_codegen: ^0.24.0
   build_runner: ^2.4.0
 ```
 
@@ -2139,7 +2139,10 @@ Flutter は全体を 1 つのビューに描くので、独自に描画するビ
   ので、同じ画面で `OnscreenEntityRegion` と一緒には使わないでください。
 - Siri はエンティティをクエリで引くので、その id に答えられるクエリが必要です。
 - 二重の識別子（`@EntityStableId`）を持つエンティティは、`donation` を有効にすると伝わりません。
-- Siri が「これ」を解決することは、まだ実機で確かめていません。
+- iOS 27.3.1 の iPhone で確かめたのは、画面全体を 1 つの `OnscreenEntityRegion` で包み、
+  Intent を[ツール](#siri-ai-ツールと-app-skills)にした形です。Siri は「これ」で、その
+  エンティティを見つけました。リストの行を指す形と `setOnscreenEntity` は、まだ実機で
+  試していません。
 
 ### 実験的ブリッジのネイティブ配線
 

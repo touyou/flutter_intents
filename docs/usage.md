@@ -7,11 +7,11 @@
 ```yaml
 # pubspec.yaml
 dependencies:
-  app_intents: ^0.23.0
-  app_intents_annotations: ^0.23.0
+  app_intents: ^0.24.0
+  app_intents_annotations: ^0.24.0
 
 dev_dependencies:
-  app_intents_codegen: ^0.23.0
+  app_intents_codegen: ^0.24.0
   build_runner: ^2.4.0
 ```
 
@@ -2214,7 +2214,10 @@ routes: set it each time the screen comes to the front, and call
   answer for that id.
 - An entity with a dual identifier (`@EntityStableId`) is not reported when the
   `donation` feature is on.
-- Siri resolving "this" has not been confirmed on a device yet.
+- Checked on an iPhone with iOS 27.3.1: with one `OnscreenEntityRegion` around the
+  whole screen and the intent marked as a [tool](#siri-ai-tools-and-app-skills),
+  Siri resolved "this" to the entity. Pointing at a row in a list, and
+  `setOnscreenEntity`, have not been tried on a device yet.
 
 ### Native wiring for experimental bridges
 
