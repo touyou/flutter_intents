@@ -1,9 +1,12 @@
-## Unreleased
+## 0.24.0
 
-- iOS: `AppIntentsBridge` gained `DartDate.parse(_:)`, which generated Swift calls to read a `DateTime` written with `toIso8601String()`.
-- iOS: onscreen awareness reaches Siri now (#56). `setOnscreenEntity` sets the entity on the `NSUserActivity` (iOS 18.2+), and the new `OnscreenEntityRegion` widget (or `AppIntents().setOnscreenEntities`) reports the entities of a list and where they are (iOS 18.4+). Regenerate your Swift and call the generated `registerOnscreenEntities()` in `AppDelegate`.
-  - **Breaking**: `AppIntentsPlugin.onscreenEntityBinder` is gone. Remove your assignment; `registerOnscreenEntities()` replaces it.
+> **Action required if you set `AppIntentsPlugin.onscreenEntityBinder`.** It is gone. Remove your assignment,
+> regenerate your Swift and call the generated `registerOnscreenEntities()` in `AppDelegate` instead. It needs only
+> `if #available(iOS 17.0, *)`, so put it outside `#if APP_INTENTS_WWDC26` (#56).
+
+- iOS: the system can tell which entities are on screen (#56). `setOnscreenEntity` puts an `NSUserActivity` that names the entity on the Flutter view controller's `userActivity` (iOS 18.2+), and the new `OnscreenEntityRegion` widget (or `AppIntents().setOnscreenEntities`) reports the entities of a list and where they are (iOS 18.4+; built with Xcode 27 or later, and nothing is reported otherwise). Both need the generated `registerOnscreenEntities()`. Checked on an iPhone with iOS 27.3.1: Siri resolved "this" to the entity of a screen wrapped in one `OnscreenEntityRegion`, with `ToolIntent` added to the intent, which works only in development and internal TestFlight builds so far. Pointing at a row in a list and `setOnscreenEntity` have not been tried on a device yet.
 - iOS: `AppIntentsBridge` gained `FlutterBridge.invokeNative(intent:params:)`, which generated Swift calls for Swift-implemented intents. It runs a handler registered with `registerHandler` and never falls back to Flutter (#227).
+- iOS: `AppIntentsBridge` gained `DartDate.parse(_:)`, which generated Swift calls to read a `DateTime` written with `toIso8601String()`.
 
 ## 0.23.0
 

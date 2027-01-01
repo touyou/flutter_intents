@@ -22,8 +22,8 @@ import '../models/onscreen_entity.dart';
 ///
 /// A region reports the part of itself that nothing around it clips away, and
 /// nothing while it is scrolled away, hidden or not on the current route. It
-/// cannot tell when a sibling is painted over it. iOS 18.4+; elsewhere it only
-/// builds [child]. Needs the generated
+/// cannot tell when a sibling is painted over it. iOS 18.4+, in an app built with
+/// Xcode 27 or later; elsewhere it only builds [child]. Needs the generated
 /// `registerOnscreenEntities()` in AppDelegate.
 class OnscreenEntityRegion extends StatefulWidget {
   /// Creates a region.

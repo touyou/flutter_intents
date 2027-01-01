@@ -7,11 +7,11 @@
 ```yaml
 # pubspec.yaml
 dependencies:
-  app_intents: ^0.23.0
-  app_intents_annotations: ^0.23.0
+  app_intents: ^0.24.0
+  app_intents_annotations: ^0.24.0
 
 dev_dependencies:
-  app_intents_codegen: ^0.23.0
+  app_intents_codegen: ^0.24.0
   build_runner: ^2.4.0
 ```
 
@@ -1506,6 +1506,10 @@ dart run app_intents_codegen:generate_swift \
   -o ../SharedIntents/Sources/SharedIntents
 ```
 
+A file with entities, an App Shortcut or a foreground intent imports `app_intents`,
+so the package can be linked only by targets that link Flutter. For a widget
+extension that does not, use `generate_widget_swift`.
+
 Only when the shared package is reached through a **dynamic** link boundary (a
 dynamic framework / `type: .dynamic` product) add the declaration:
 
@@ -2174,7 +2178,8 @@ existing query path (which is what reaches Dart) and hands the result to
 
 Tell Siri which entities your screen shows, so that "this" or "the second one"
 finds them. It uses stable APIs (iOS 18.2 / 18.4), so it needs no experimental
-flag. Call the generated registration once in `AppDelegate`:
+flag. Places on screen need Xcode 27 or later: in an app built with Xcode 26, only
+`setOnscreenEntity` works. Call the generated registration once in `AppDelegate`:
 
 ```swift
 if #available(iOS 17.0, *) {
@@ -2214,7 +2219,11 @@ routes: set it each time the screen comes to the front, and call
   answer for that id.
 - An entity with a dual identifier (`@EntityStableId`) is not reported when the
   `donation` feature is on.
-- Siri resolving "this" has not been confirmed on a device yet.
+- Checked on an iPhone with iOS 27.3.1: with one `OnscreenEntityRegion` around the
+  whole screen and `ToolIntent` added to the intent, Siri resolved "this" to the
+  entity. External TestFlight and App Store installs ignore
+  [tools](#siri-ai-tools-and-app-skills) for now. Pointing at a row in a list, and
+  `setOnscreenEntity`, have not been tried on a device yet.
 
 ### Native wiring for experimental bridges
 

@@ -7,11 +7,11 @@
 ```yaml
 # pubspec.yaml
 dependencies:
-  app_intents: ^0.23.0
-  app_intents_annotations: ^0.23.0
+  app_intents: ^0.24.0
+  app_intents_annotations: ^0.24.0
 
 dev_dependencies:
-  app_intents_codegen: ^0.23.0
+  app_intents_codegen: ^0.24.0
   build_runner: ^2.4.0
 ```
 
@@ -1472,6 +1472,10 @@ dart run app_intents_codegen:generate_swift \
   -o ../SharedIntents/Sources/SharedIntents
 ```
 
+エンティティ、App Shortcut、フォアグラウンドの Intent があるファイルは `app_intents` を import
+するので、リンクできるのは Flutter をリンクするターゲットだけです。そうでない Widget
+Extension では `generate_widget_swift` を使ってください。
+
 共有パッケージを**動的**リンク境界越しに使う場合（dynamic framework / `type: .dynamic`
 の product）に限り、宣言を足します:
 
@@ -2102,7 +2106,8 @@ AppIntents().registerValueQueryHandler(
 ### オンスクリーン認識 (#56)
 
 画面に出ているエンティティを Siri に伝え、「これ」「2 番目の」で見つけられるようにします。
-安定 API（iOS 18.2 / 18.4）を使うので、実験的フラグは要りません。生成される登録関数を
+安定 API（iOS 18.2 / 18.4）を使うので、実験的フラグは要りません。画面上の場所を伝えるには
+Xcode 27 以降が必要です。Xcode 26 でビルドしたアプリでは `setOnscreenEntity` だけが働きます。生成される登録関数を
 `AppDelegate` で 1 回呼びます:
 
 ```swift
@@ -2139,7 +2144,10 @@ Flutter は全体を 1 つのビューに描くので、独自に描画するビ
   ので、同じ画面で `OnscreenEntityRegion` と一緒には使わないでください。
 - Siri はエンティティをクエリで引くので、その id に答えられるクエリが必要です。
 - 二重の識別子（`@EntityStableId`）を持つエンティティは、`donation` を有効にすると伝わりません。
-- Siri が「これ」を解決することは、まだ実機で確かめていません。
+- iOS 27.3.1 の iPhone で確かめたのは、画面全体を 1 つの `OnscreenEntityRegion` で包み、
+  Intent に `ToolIntent` を足した形です。Siri は「これ」で、そのエンティティを見つけました。
+  外部 TestFlight と App Store から入れたアプリでは、[ツール](#siri-ai-ツールと-app-skills)はまだ無視されます。
+  リストの行を指す形と `setOnscreenEntity` は、まだ実機で試していません。
 
 ### 実験的ブリッジのネイティブ配線
 
