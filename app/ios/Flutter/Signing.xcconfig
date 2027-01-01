@@ -1,0 +1,7 @@
+// To sign the example with your own team, put overrides of these settings in
+// Signing.local.xcconfig next to this file. Git ignores it. See app/README.md.
+DEVELOPMENT_TEAM = B4S4333JDW
+APP_BUNDLE_IDENTIFIER = com.example.app
+APP_GROUP_IDENTIFIER = group.com.example.taskapp
+
+#include? "Signing.local.xcconfig"

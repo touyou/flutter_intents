@@ -9,7 +9,7 @@ import '../entities/task_entity.dart';
 /// ```bash
 /// dart run app_intents_codegen:generate_widget_swift \
 ///   -o ios/TaskWidget/GeneratedIntents \
-///   --app-group group.com.example.app \
+///   --app-group group.com.example.taskapp \
 ///   --storage-identifier com.example.app
 /// ```
 ///

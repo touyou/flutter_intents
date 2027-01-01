@@ -18,7 +18,7 @@ import RelevanceKit
 /// `AppIntentsPlugin.configure`) — this extension's own bundle identifier is
 /// different and would read the wrong key.
 enum GeneratedWidgetEntityCache {
-    static let appGroupIdentifier = "group.com.example.app"
+    static let appGroupIdentifier = "group.com.example.taskapp"
     static let storageIdentifier = "com.example.app"
 
     static var cache: AppIntentsEntityCache {
