@@ -10,20 +10,25 @@
 > own that names such an intent goes behind `if #available(iOS 18.4, *)`.
 
 > **Action required if you declare `implementation: IntentImplementation.swift` or `.kotlin` (#227).** On iOS, a
-> Swift-implemented intent calls only the handler you register with `FlutterBridge.shared.registerHandler(identifier)`,
-> and fails with `NATIVE_HANDLER_NOT_REGISTERED` without one. If you handle it in Dart, in the foreground too, declare
-> it `IntentImplementation.dart`. A Kotlin-implemented intent is no longer generated for iOS, and an `@AppShortcut`
-> for one is a generation error.
+> Swift-implemented intent without a `urlScheme` calls only the handler you register with
+> `FlutterBridge.shared.registerHandler(identifier)`, and fails with `NATIVE_HANDLER_NOT_REGISTERED` without one. In
+> the foreground it no longer leaves its params for Dart. If you handle it in Dart, declare it
+> `IntentImplementation.dart` and run `build_runner`. A Kotlin-implemented intent is no longer generated for iOS, and
+> an `@AppShortcut` for one is a generation error.
+
+> **A nullable intent parameter with an `entityType` or `enumType` is optional in the generated Swift too.** It was
+> emitted as required, so the system always asked for it. Your handler can now receive `null`, and Swift of your own
+> that reads the parameter has to unwrap it.
 
 > **Keep the output of `generate_swift` in a target that links Flutter.** Every file with entities now imports
-> `app_intents`. Widget extensions use `generate_widget_swift`, whose output still does not.
+> `app_intents`, also in a Swift package you share with an extension. For a widget extension use
+> `generate_widget_swift`, whose output still does not import it.
 
 Fixes:
 
-- iOS: a `DateTime` `@EntityProperty` is read from the entity's map. It used to be the time of the query, or `nil` when nullable, whatever the app sent. Write it with `toUtc().toIso8601String()`; text without a time zone is read in the device's own. Donated intents (`donatable: true`) lost their `DateTime` parameters for the same reason and keep them now.
-- iOS: a nullable intent parameter with an `entityType` or `enumType` is optional in the generated Swift too. It was emitted as required, so the system always asked for it. Swift of your own that reads one has to unwrap it.
+- iOS: a `DateTime` `@EntityProperty` is read from the entity's map. It used to be the time of the query, or `nil` when nullable, whatever the app sent. Write it with `toUtc().toIso8601String()`; text without a time zone is read in the device's own. Donated intents (`donatable: true`, experimental) lost `DateTime` parameters, because the fraction digits Dart writes were not accepted, and keep them now. `generate_widget_swift` reads dates the same way.
 - iOS: an App Shortcut is emitted behind `if #available` when its intent needs a newer iOS than 17.0: 18.4 as above, 26.4 or later for an intent that uses an experimental feature, or 27.3 for one that takes a 27.3-only type such as a `video` schema entity. The provider stays at iOS 17.0, so it did not compile before. `AppShortcutsBuilder` accepts `if #available` only from iOS 17.4, so the generated file brings its own builder for that case (#256).
-- iOS (experimental): with `app-schema`, an intent that takes an entity or enum with a `schema` needs iOS 27.0, like that type (#256).
+- iOS (experimental): with `app-schema`, an intent that takes an entity or enum with a `schema` needs iOS 27.0, like that type. An app that supports an older iOS did not compile before (#256).
 - iOS (experimental): the WWDC26 form of a foreground or `urlScheme` intent declares `supportedModes`. It left the mode out, so the app stayed in the background.
 - iOS (experimental): `longRunning`, `cancellable` and `executionTargets` change the output only with the `long-running` feature. An intent with a `schema` used them with `app-schema` alone.
 - iOS (experimental): an intent with a `schema` takes a list of entities as an array, as App Schemas ask. With `rich-types` it was an `EntityCollection`, and a delete schema such as `whiteboard.deleteBoard` did not compile.
@@ -33,7 +38,7 @@ New:
 
 - iOS: `registerOnscreenEntities()` is generated whenever there are entities, for `AppIntents().setOnscreenEntity` and `OnscreenEntityRegion` (#56).
 - `@IntentSpec(searchKeywords:)` is generated as `IntentDescription(_:searchKeywords:)` (iOS 16+, no flag) and collected into the String Catalog. Setting it without `description` is a generation error (#200).
-- `generate_swift` warns when a `schema:` declaration lacks something its App Schema asks for, naming the property or parameter. Such a build used to fail only at its last step, the App Intents metadata export (#246).
+- iOS (experimental): with `app-schema`, `generate_swift` warns when a `schema:` declaration lacks something its App Schema asks for, naming the property or parameter. Such a build used to fail only at its last step, the App Intents metadata export (#246).
 - `@IntentSpec(tool: true)` works with a `schema` that only Shortcuts uses, such as `journal.createEntry`. Schemas that Siri calls itself are still a generation error (#200).
 - `@GenerableEntitySpec` classes as `@IntentParam` types (#200). Dart gets a `<class>FromMap` factory and the handler receives the class. A property can be another `@GenerableEntitySpec` class, or a `List` of any supported type.
   - iOS (experimental, 27.3 SDK): `@AppEntity(.generable)` behind the new `--experimental=generable`. Every intent that takes one then needs iOS 27.3. Without the flag, a plain `TransientAppEntity`.

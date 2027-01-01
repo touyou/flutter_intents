@@ -1472,6 +1472,10 @@ dart run app_intents_codegen:generate_swift \
   -o ../SharedIntents/Sources/SharedIntents
 ```
 
+エンティティ、App Shortcut、フォアグラウンドの Intent があるファイルは `app_intents` を import
+するので、リンクできるのは Flutter をリンクするターゲットだけです。そうでない Widget
+Extension では `generate_widget_swift` を使ってください。
+
 共有パッケージを**動的**リンク境界越しに使う場合（dynamic framework / `type: .dynamic`
 の product）に限り、宣言を足します:
 
@@ -2140,9 +2144,9 @@ Flutter は全体を 1 つのビューに描くので、独自に描画するビ
 - Siri はエンティティをクエリで引くので、その id に答えられるクエリが必要です。
 - 二重の識別子（`@EntityStableId`）を持つエンティティは、`donation` を有効にすると伝わりません。
 - iOS 27.3.1 の iPhone で確かめたのは、画面全体を 1 つの `OnscreenEntityRegion` で包み、
-  Intent を[ツール](#siri-ai-ツールと-app-skills)にした形です。Siri は「これ」で、その
-  エンティティを見つけました。リストの行を指す形と `setOnscreenEntity` は、まだ実機で
-  試していません。
+  Intent に `ToolIntent` を足した形です。Siri は「これ」で、そのエンティティを見つけました。
+  App Store から入れたアプリでは、[ツール](#siri-ai-ツールと-app-skills)はまだ無視されます。
+  リストの行を指す形と `setOnscreenEntity` は、まだ実機で試していません。
 
 ### 実験的ブリッジのネイティブ配線
 

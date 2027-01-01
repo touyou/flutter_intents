@@ -7,7 +7,7 @@
 - `@EntitySpec(snippet:)`: the card Siri shows for an entity (27.3 SDK, experimental, #202).
 - `AppSchemaDomain` gained `files` and `presentation`.
 
-All additive and optional; existing specs are unaffected.
+All additive and optional; existing specs need no change here. See the `app_intents_codegen` changelog for what changes in the generated code.
 
 ## 0.23.0
 

@@ -1506,6 +1506,10 @@ dart run app_intents_codegen:generate_swift \
   -o ../SharedIntents/Sources/SharedIntents
 ```
 
+A file with entities, an App Shortcut or a foreground intent imports `app_intents`,
+so the package can be linked only by targets that link Flutter. For a widget
+extension that does not, use `generate_widget_swift`.
+
 Only when the shared package is reached through a **dynamic** link boundary (a
 dynamic framework / `type: .dynamic` product) add the declaration:
 
@@ -2215,9 +2219,10 @@ routes: set it each time the screen comes to the front, and call
 - An entity with a dual identifier (`@EntityStableId`) is not reported when the
   `donation` feature is on.
 - Checked on an iPhone with iOS 27.3.1: with one `OnscreenEntityRegion` around the
-  whole screen and the intent marked as a [tool](#siri-ai-tools-and-app-skills),
-  Siri resolved "this" to the entity. Pointing at a row in a list, and
-  `setOnscreenEntity`, have not been tried on a device yet.
+  whole screen and `ToolIntent` added to the intent, Siri resolved "this" to the
+  entity. App Store installs ignore [tools](#siri-ai-tools-and-app-skills) for
+  now. Pointing at a row in a list, and `setOnscreenEntity`, have not been tried
+  on a device yet.
 
 ### Native wiring for experimental bridges
 
