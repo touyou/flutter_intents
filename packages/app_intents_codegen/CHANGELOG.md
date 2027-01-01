@@ -13,7 +13,8 @@
 > Swift-implemented intent without a `urlScheme` calls only the handler you register with
 > `FlutterBridge.shared.registerHandler(identifier)`, and fails with `NATIVE_HANDLER_NOT_REGISTERED` without one. In
 > the foreground it no longer leaves its params for Dart. If you handle it in Dart, declare it
-> `IntentImplementation.dart` and run `build_runner`. A Kotlin-implemented intent is no longer generated for iOS, and
+> `IntentImplementation.dart`, put its `<name>Handler` function in the spec file and run `build_runner`; it is then
+> part of the `generate_kotlin` output too. A Kotlin-implemented intent is no longer generated for iOS, and
 > an `@AppShortcut` for one is a generation error.
 
 > **A nullable intent parameter with an `entityType` or `enumType` is optional in the generated Swift too.** It was

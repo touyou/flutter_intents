@@ -338,7 +338,8 @@ class AppIntents {
   /// Replaces the entities Siri can find by their place on screen (#56).
   ///
   /// [OnscreenEntityRegion] calls this for you. Use one or the other: each call
-  /// replaces the whole list. iOS 18.4+; a no-op elsewhere.
+  /// replaces the whole list. iOS 18.4+, in an app built with Xcode 27 or later;
+  /// a no-op elsewhere.
   Future<void> setOnscreenEntities(List<OnscreenEntity> entities) {
     return AppIntentsPlatform.instance.setOnscreenEntities(entities);
   }

@@ -2107,7 +2107,7 @@ AppIntents().registerValueQueryHandler(
 
 画面に出ているエンティティを Siri に伝え、「これ」「2 番目の」で見つけられるようにします。
 安定 API（iOS 18.2 / 18.4）を使うので、実験的フラグは要りません。画面上の場所を伝えるには
-Xcode 27 以降が必要で、Xcode 26 でビルドしたアプリは何も伝えません。生成される登録関数を
+Xcode 27 以降が必要です。Xcode 26 でビルドしたアプリでは `setOnscreenEntity` だけが働きます。生成される登録関数を
 `AppDelegate` で 1 回呼びます:
 
 ```swift
@@ -2146,7 +2146,7 @@ Flutter は全体を 1 つのビューに描くので、独自に描画するビ
 - 二重の識別子（`@EntityStableId`）を持つエンティティは、`donation` を有効にすると伝わりません。
 - iOS 27.3.1 の iPhone で確かめたのは、画面全体を 1 つの `OnscreenEntityRegion` で包み、
   Intent に `ToolIntent` を足した形です。Siri は「これ」で、そのエンティティを見つけました。
-  App Store から入れたアプリでは、[ツール](#siri-ai-ツールと-app-skills)はまだ無視されます。
+  外部 TestFlight と App Store から入れたアプリでは、[ツール](#siri-ai-ツールと-app-skills)はまだ無視されます。
   リストの行を指す形と `setOnscreenEntity` は、まだ実機で試していません。
 
 ### 実験的ブリッジのネイティブ配線

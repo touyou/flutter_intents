@@ -88,7 +88,8 @@ API がある。
   も「すべてを 1 つのビューに描くアプリ」にこの方法を挙げている
 
 `NSUserActivity.appEntityIdentifier` は iOS 18.2 からで、上の本文にある iOS 26 は誤り。
-どちらも安定 API なので `#if` は要らない。
+どちらも安定 API なので実験的フラグは要らない。ただし項目単位の `AppEntityUIElement` は
+Xcode 26 の SDK に無いので、プラグインは `#if compiler(>=6.4)` で囲む。
 
 ### 決定
 

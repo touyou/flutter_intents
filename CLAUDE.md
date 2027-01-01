@@ -450,6 +450,7 @@ Re-audit before gating anything new:
 | `AppIntentsPackage` (iOS 17.0) | ✅ | ✅ | none needed |
 | `IntentDialog(full:supporting:)` (iOS 16.0) | ✅ | ✅ | none needed |
 | `RelevantIntentManager` / `RelevantIntent` (iOS 17.0) | ✅ | ✅ | none needed |
+| `AppEntityUIElement` / `UIView.appEntityUIElementProvider` (iOS 18.4) | ❌ | ✅ | `#if compiler(>=6.4)` in the plugin: documented as iOS 18.4, absent from 26.5 |
 | `IntentValueRepresentation` | ❌ | ✅ (`anyAppleOS 26.4`) | `#if` — the back-dated availability is a trap, the symbol is absent from 26.5 |
 | `LongRunningIntent` / `CancellableIntent` / `IntentExecutionTargets` | ❌ | ✅ | `#if` |
 | `EntityCollection` / `AppUnionValue` | ❌ | ✅ | `#if` |
