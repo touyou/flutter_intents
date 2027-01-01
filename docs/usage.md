@@ -2178,7 +2178,8 @@ existing query path (which is what reaches Dart) and hands the result to
 
 Tell Siri which entities your screen shows, so that "this" or "the second one"
 finds them. It uses stable APIs (iOS 18.2 / 18.4), so it needs no experimental
-flag. Call the generated registration once in `AppDelegate`:
+flag. Places on screen need Xcode 27 or later: an app built with Xcode 26 reports
+none. Call the generated registration once in `AppDelegate`:
 
 ```swift
 if #available(iOS 17.0, *) {

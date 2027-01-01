@@ -182,6 +182,8 @@ public class AppIntentsPlugin: NSObject, FlutterPlugin {
     /// Flutter draws the whole UI in one view, so there is no view per item to
     /// annotate. UIKit asks this provider where each entity is instead.
     static func setOnscreenEntities(_ entities: [[String: Any]], in view: UIView?) {
+        // The SDKs of Xcode 26 lack these types, although they are iOS 18.4.
+        #if compiler(>=6.4)
         guard #available(iOS 18.4, *), let view else { return }
         let elements = entities.compactMap { entity -> AppEntityUIElement? in
             guard let entityIdentifier = entity["entityIdentifier"] as? String,
@@ -206,6 +208,7 @@ public class AppIntentsPlugin: NSObject, FlutterPlugin {
                 }
             }
         }
+        #endif
     }
 
     // MARK: - Storage Configuration
