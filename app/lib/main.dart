@@ -15,9 +15,6 @@ import 'repositories/task_repository.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // The App Group storage (iOS) is configured in AppDelegate from the signing
-  // settings when the engine starts, instead of with AppIntents().configureStorage().
-
   // Load persisted tasks from App Group UserDefaults
   await TaskRepository.instance.loadFromStorage();
 

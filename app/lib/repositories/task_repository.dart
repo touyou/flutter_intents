@@ -36,7 +36,8 @@ class TaskRepository {
 
   /// Loads tasks from App Group UserDefaults into memory.
   ///
-  /// Call this once at startup, after `configureStorage()`.
+  /// Call this once at startup, after the App Group storage is configured
+  /// (`AppIntentsPlugin.configure` in `AppDelegate.swift`).
   Future<void> loadFromStorage() async {
     final raw = await AppIntents().getCachedValue(_storageKey);
     if (raw is String && raw.isNotEmpty) {
